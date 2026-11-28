@@ -50,9 +50,15 @@ Artifact (JAR) level cycles — coarsest and most critical abstraction.
 
 ### 2.5 Java Package Cyclic Dependencies (Graph Visualizations)
 
-Top cycle pairs visualized as graphs. Blue solid arrows: forward dependencies. Red dashed arrows: backward dependencies (removal candidates). Nodes are grouped by package.
+Top cycle pairs visualized as graphs. Blue solid arrows: forward dependencies. Red dashed arrows: backward dependencies (removal candidates). Nodes are grouped by package. [Source GraphViz files](./graphviz/) available for editing.
 
 <!-- include:GraphVisualizationsJavaPackageReference.md|empty.md -->
+
+### 2.6 Java Package Minimum Feedback Arc Set (MFAS) Analysis
+
+Identify minimal edge set whose removal breaks all cycles. Blue = DAG edges (keep). Red = feedback arcs (remove candidates).
+
+<!-- include:MinimumFeedbackArcSetJavaPackageReference.md|empty.md -->
 
 ---
 
@@ -106,35 +112,41 @@ Backward SCIP module dependencies — highest-value cycle breakers.
 
 ### 4.4 SCIP Module Cyclic Dependencies (Graph Visualizations)
 
-Top SCIP module cycle pairs visualized as graphs. Blue solid arrows: forward dependencies. Red dashed arrows: backward dependencies (removal candidates). Nodes are grouped by module.
+Top SCIP module cycle pairs visualized as graphs. Blue solid arrows: forward dependencies. Red dashed arrows: backward dependencies (removal candidates). Nodes are grouped by module. [Source GraphViz files](./graphviz/) available for editing.
 
 <!-- include:GraphVisualizationsScipModuleReference.md|empty.md -->
 
-### 4.5 SCIP Directory Cyclic Dependencies (Overview)
+### 4.5 SCIP Module Minimum Feedback Arc Set (MFAS) Analysis
+
+Identify minimal edge set whose removal breaks all cycles. Blue = DAG edges (keep). Red = feedback arcs (remove candidates).
+
+<!-- include:MinimumFeedbackArcSetScipModuleReference.md|empty.md -->
+
+### 4.6 SCIP Directory Cyclic Dependencies (Overview)
 
 SCIP Semantic Index directory cycles — cyclic dependencies between directories and their contained files. Sorted by `forwardToBackwardBalance` descending (easiest fixes first).
 
 <!-- include:Cyclic_Dependencies_for_SCIP_Directory.md|report_no_scip_data.template.md -->
 
-### 4.6 SCIP Directory Cyclic Dependencies (Breakdown)
+### 4.7 SCIP Directory Cyclic Dependencies (Breakdown)
 
 Individual SCIP directory dependency pairs per cycle group: concrete files involved.
 
 <!-- include:Cyclic_Dependencies_Breakdown_for_SCIP_Directory.md|report_no_scip_data.template.md -->
 
-### 4.7 SCIP Directory Cyclic Dependencies (Backward Only)
+### 4.8 SCIP Directory Cyclic Dependencies (Backward Only)
 
 Backward SCIP directory dependencies — highest-value cycle breakers. Removal targets to untangle directory-level cycles.
 
 <!-- include:Cyclic_Dependencies_Breakdown_Backward_Only_for_SCIP_Directory.md|report_no_scip_data.template.md -->
 
-### 4.8 SCIP Directory Cyclic Dependencies (Graph Visualizations)
+### 4.9 SCIP Directory Cyclic Dependencies (Graph Visualizations)
 
 Top SCIP directory cycle pairs visualized as graphs. Blue solid arrows: forward dependencies. Red dashed arrows: backward dependencies (removal candidates). Nodes are grouped by directory.
 
 <!-- include:GraphVisualizationsScipDirectoryReference.md|empty.md -->
 
-### 4.9 SCIP Artifact Cyclic Dependencies
+### 4.10 SCIP Artifact Cyclic Dependencies
 
 SCIP artifact-level cycles — coarsest and most critical abstraction.
 
@@ -155,3 +167,6 @@ SCIP artifact-level cycles — coarsest and most critical abstraction.
 | **SCIP module** | Directory-level code unit in a SCIP Semantic Index (`SemanticCodeIndexModule`). Equivalent to a Java package. |
 | **SCIP directory** | File-level grouping within a SCIP Semantic Index based on file system paths (`SemanticCodeIndexInternalFile` with `directory` property). |
 | **SCIP artifact** | Package-level code unit in a SCIP Semantic Index (`SemanticCodeIndexArtifact`). Equivalent to a Java artifact (JAR). |
+| **Minimum Feedback Arc Set (MFAS)** | Minimal edge set whose removal breaks all cycles. Blue edges = DAG (keep). Red edges = feedback arcs (remove). |
+| **DAG edge** | Edge in acyclic subgraph (direction preserved after cycle-breaking). |
+| **feedback arc** | Edge whose removal contributes to cycle-breaking; identifies problematic reverse dependencies. |
