@@ -21,6 +21,9 @@ Script | Directory | Description
 [archetypesSummary.sh](./domains/archetypes/summary/archetypesSummary.sh) | summary | Creates a Markdown report that contains all results of archetype classification.
 [cyclicDependenciesCsv.sh](./domains/cyclic-dependencies/cyclicDependenciesCsv.sh) | cyclic-dependencies | Executes all Cypher queries for cyclic dependency analysis across Java packages, Java artifacts, TypeScript modules, and SCIP Semantic Index modules and artifacts.
 [cyclicDependenciesMarkdown.sh](./domains/cyclic-dependencies/cyclicDependenciesMarkdown.sh) | cyclic-dependencies | This script is dynamically triggered by "MarkdownReports.sh" when report "All" or "Markdown" are enabled.
+[cyclicDependenciesMinimumFeedbackArcSetPython.sh](./domains/cyclic-dependencies/cyclicDependenciesMinimumFeedbackArcSetPython.sh) | cyclic-dependencies | Runs Minimum Feedback Arc Set analysis for the top 5 Strongly Connected Components
+[cyclicDependenciesMinimumFeedbackArcSetVisualization.sh](./domains/cyclic-dependencies/cyclicDependenciesMinimumFeedbackArcSetVisualization.sh) | cyclic-dependencies | Renders Minimum Feedback Arc Set GraphViz DOT files as SVG visualizations.
+[cyclicDependenciesStronglyConnectedComponents.sh](./domains/cyclic-dependencies/cyclicDependenciesStronglyConnectedComponents.sh) | cyclic-dependencies | Provides the runStronglyConnectedComponents function for cyclic dependency analysis.
 [cyclicDependenciesVisualization.sh](./domains/cyclic-dependencies/cyclicDependenciesVisualization.sh) | cyclic-dependencies | Generates GraphViz SVG graph visualizations for the top cyclic dependency cycle groups.
 [cyclicDependenciesSummary.sh](./domains/cyclic-dependencies/summary/cyclicDependenciesSummary.sh) | summary | Creates a Markdown report summarising all cyclic dependency analysis results for Java packages, Java artifacts, TypeScript modules, and SCIP Semantic Index modules and artifacts.
 [testCyclicDependenciesVisualization.sh](./domains/cyclic-dependencies/testCyclicDependenciesVisualization.sh) | cyclic-dependencies | Tests cyclicDependenciesVisualization.sh generate_dot_body function:
@@ -55,11 +58,12 @@ Script | Directory | Description
 [javaMarkdown.sh](./domains/java/javaMarkdown.sh) | java | This script is dynamically triggered by "MarkdownReports.sh" when report "All" or "Markdown" are enabled.
 [javaPython.sh](./domains/java/javaPython.sh) | java | Generates Java analysis charts as SVG files using Python.
 [javaSummary.sh](./domains/java/summary/javaSummary.sh) | summary | Creates a Markdown report summarising all Java code quality, method metrics, and artifact dependency analysis results.
+[clearNeo4jPasswordExpiration.sh](./domains/neo4j-management/clearNeo4jPasswordExpiration.sh) | neo4j-management | Clears the "password expired" security flag on a Neo4j database after initial password setup.
 [configureNeo4j.sh](./domains/neo4j-management/configureNeo4j.sh) | neo4j-management | Configures a (local) Neo4j Community Edition Graph Database (https://neo4j.com/download-center/#community).
 [detectNeo4j.sh](./domains/neo4j-management/detectNeo4j.sh) | neo4j-management | Detects if Neo4j is running and outputs its installation directory.
 [detectNeo4jWindows.sh](./domains/neo4j-management/detectNeo4jWindows.sh) | neo4j-management | Detects if Neo4j is running on Windows from WSL or Git Bash.
 [setupNeo4j.sh](./domains/neo4j-management/setupNeo4j.sh) | neo4j-management | Installs (download, unpack, get plugins, configure) a local Neo4j Graph Database (https://neo4j.com/download-center/#community).
-[setupNeo4jInitialPassword.sh](./domains/neo4j-management/setupNeo4jInitialPassword.sh) | neo4j-management | Sets the initial password for the local Neo4j Graph Database (https://neo4j.com/download-center/#community).
+[setupNeo4jInitialPassword.sh](./domains/neo4j-management/setupNeo4jInitialPassword.sh) | neo4j-management | Sets the initial Neo4j password via neo4j-admin dbms set-initial-password.
 [startNeo4j.sh](./domains/neo4j-management/startNeo4j.sh) | neo4j-management | Starts the local Neo4j Graph Database. 
 [stopNeo4j.sh](./domains/neo4j-management/stopNeo4j.sh) | neo4j-management | Stops the local Neo4j Graph Database. 
 [testConfigureNeo4j.sh](./domains/neo4j-management/testConfigureNeo4j.sh) | neo4j-management | Tests "configureNeo4j.sh".
