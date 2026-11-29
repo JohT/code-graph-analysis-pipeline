@@ -143,7 +143,7 @@ checkCommandWithVersion "curl" "Command line tool for transferring data with URL
 checkCommandWithVersion "jq" "Command-line JSON processor (https://stedolan.github.io/jq/)"
 checkCommandWithVersion "git" "Version control system (https://git-scm.com/)"
 checkRequiredCommand "tar" "Archiver tool (https://www.gnu.org/software/tar/) for extracting compressed archives"
-checkRequiredJavaVersion "21"
+checkRequiredJavaVersion "21" # Java 21 is required for Neo4j 2025.x and Java 25 is recommended for Neo4j 2026.10.x and higher
 
 if isFailed "${icon}"; then
     echo ""
