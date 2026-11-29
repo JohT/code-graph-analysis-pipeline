@@ -151,7 +151,8 @@
         "^scripts/profiles/Neo4j-latest.*\\.sh$",
         "^scripts/profiles/Default\\.sh$",
         "^scripts/[^/]*\\.sh$",
-        "^domains/neo4j-management/[^/]*\\.sh$"
+        "^domains/neo4j-management/[^/]*\\.sh$",
+        "^domains/scip-index-import/[^/]*\\.sh$"
       ],
       "matchStrings": [
         "NEO4J_VERSION:-\\\"?(?<currentValue>.*?)\\\""
