@@ -46,6 +46,7 @@ Curious? Explore the examples at [code-graph-analysis-examples](https://github.c
 - August 2025: Association rule mining for co-changing files in git history
 - August 2025: Anomaly detection powered by unsupervised machine learning and explainable AI
 - May 2025: Migrated to [Neo4j 2025.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025/upgrade) and Java 21.
+- November 2026: Migrated to [Neo4j 2026.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025-2026/upgrade) and Java 25.
 
 ## :compass: Domains
 
@@ -125,6 +126,7 @@ Here are some fully automated graph visualizations utilizing [GraphViz](https://
 
 Run [scripts/checkCompatibility.sh](./scripts/checkCompatibility.sh) to check if all required dependencies are installed and available in your environment.
 
+- Java 25 is recommended for the latest >= [Neo4j 2026.10.x](https://neo4j.com/docs/operations-manual/current/installation/requirements/#deployment-requirements-java) versions or higher. See also [Changes from Neo4j 2025 to 2026.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025-2026/upgrade/).
 - Java 21 is [required since Neo4j 2025.01](https://neo4j.com/docs/operations-manual/current/installation/requirements/#deployment-requirements-java). See also [Changes from Neo4j 5 to 2025.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025/upgrade).
 - Java 17 is [required for Neo4j 5](https://neo4j.com/docs/operations-manual/current/installation/requirements/#deployment-requirements-java).
 - On Windows it is recommended to use the git bash provided by [git for windows](https://github.com/git-guides/install-git#install-git-on-windows).
