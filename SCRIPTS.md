@@ -60,7 +60,7 @@ Script | Directory | Description
 [javaSummary.sh](./domains/java/summary/javaSummary.sh) | summary | Creates a Markdown report summarising all Java code quality, method metrics, and artifact dependency analysis results.
 [clearNeo4jPasswordExpiration.sh](./domains/neo4j-management/clearNeo4jPasswordExpiration.sh) | neo4j-management | Clears the "password expired" security flag on a Neo4j database after initial password setup.
 [configureNeo4j.sh](./domains/neo4j-management/configureNeo4j.sh) | neo4j-management | Configures a (local) Neo4j Community Edition Graph Database (https://neo4j.com/download-center/#community).
-[detectNeo4j.sh](./domains/neo4j-management/detectNeo4j.sh) | neo4j-management | Detects if Neo4j is running and outputs its installation directory.
+[detectNeo4j.sh](./domains/neo4j-management/detectNeo4j.sh) | neo4j-management | Detects if Neo4j is running and reports its status.
 [detectNeo4jWindows.sh](./domains/neo4j-management/detectNeo4jWindows.sh) | neo4j-management | Detects if Neo4j is running on Windows from WSL or Git Bash.
 [setupNeo4j.sh](./domains/neo4j-management/setupNeo4j.sh) | neo4j-management | Installs (download, unpack, get plugins, configure) a local Neo4j Graph Database (https://neo4j.com/download-center/#community).
 [setupNeo4jInitialPassword.sh](./domains/neo4j-management/setupNeo4jInitialPassword.sh) | neo4j-management | Sets the initial Neo4j password via neo4j-admin dbms set-initial-password.
