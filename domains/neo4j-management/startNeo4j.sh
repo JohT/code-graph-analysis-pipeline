@@ -2,10 +2,11 @@
 
 # Starts the local Neo4j Graph Database. 
 
-# Note: Does nothing if the database is already running.
+# Note: Does nothing if the database is already running in the current analysis workspace.
+# Note: Fails if Neo4j is running in a different analysis workspace to prevent accidental data corruption.
 # Note: It requires Neo4j to be installed in the TOOLS_DIRECTORY.
 
-# Requires waitForNeo4jHttp.sh,operatingSystemFunctions.sh
+# Requires waitForNeo4jHttp.sh, operatingSystemFunctions.sh, and detectNeo4j.sh
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
 set -o errexit -o pipefail
@@ -35,6 +36,38 @@ if [ -z "${TOOLS_DIRECTORY}" ]; then
     echo "startNeo4j: Requires variable TOOLS_DIRECTORY to be set. If it is the current directory, then use a dot to reflect that."
     exit 1
 fi
+
+# Safety check: Detect if Neo4j is running in a different analysis workspace
+# This check happens early, before trying to access the tools directory,
+# to fail fast if there's a conflicting Neo4j instance running
+_neo4j_status=$("${NEO4J_MANAGEMENT_DIR}/detectNeo4j.sh" --structured)
+_status_code="${_neo4j_status%%:*}"
+_status_data="${_neo4j_status#*:}"
+
+case "${_status_code}" in
+    NOT_RUNNING)
+        # No Neo4j running - safe to proceed
+        ;;
+    SAME_WORKSPACE)
+        # Neo4j already running in this workspace - safe to continue (idempotent)
+        ;;
+    DIFFERENT_WORKSPACE)
+        # Neo4j running in a different workspace or location - this is an error
+        _running=$(echo "${_status_data}" | cut -d: -f1)
+        _current=$(echo "${_status_data}" | cut -d: -f2)
+        _path=$(echo "${_status_data}" | cut -d: -f3-)
+        
+        echo "startNeo4j: ERROR - Neo4j is currently running in a different workspace!" >&2
+        echo "startNeo4j: Running workspace: ${_running}" >&2
+        echo "startNeo4j: Current workspace: ${_current}" >&2
+        if [ -n "${_path}" ]; then
+            echo "startNeo4j: Running at: ${_path}" >&2
+        fi
+        echo "startNeo4j: Stop Neo4j in the other workspace first: cd ../temp/${_running} && ./stopNeo4j.sh" >&2
+        exit 1
+        ;;
+esac
+
 
 # Detect Neo4j directory within the "tools" directory
 neo4j_directory="neo4j-${NEO4J_EDITION}-${NEO4J_VERSION}" # Default directory using environment variables
