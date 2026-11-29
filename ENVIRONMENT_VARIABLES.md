@@ -22,6 +22,8 @@ ARCHETYPES_LABEL_CYPHER_DIR | ${ARCHETYPES_SCRIPT_DIR}/labels |
 ARCHETYPES_SUMMARY_DIR | ${ARCHETYPES_SCRIPT_DIR}/summary | Contains everything (scripts, queries, templates) to create the Markdown summary report for archetypes
 ARCHETYPES_GRAPHS_DIR | ${ARCHETYPES_SCRIPT_DIR}/graphs | Contains everything (scripts, queries, templates) to create GraphViz visualizations for archetypes
 CYCLIC_DEPENDENCIES_SUMMARY_DIR | ${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/summary | Contains everything (scripts, queries, templates) to create the Markdown summary report for cyclic dependencies
+CYCLIC_DEPENDENCIES_CYPHER_DIR | ${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/queries | 
+CONNECTED_COMPONENTS_CYPHER_DIR | ${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/../../cypher/Connected_Components | 
 EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR | ${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/queries | 
 EXTERNAL_DEPENDENCIES_SUMMARY_DIR | ${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/summary | Contains everything (scripts, queries, templates) to create the Markdown summary report for external dependencies
 IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT | plugin | 
@@ -33,11 +35,11 @@ GRAPH_ALGORITHMS_SUMMARY_DIR | ${GRAPH_ALGORITHMS_SCRIPT_DIR}/summary |
 INTERNAL_DEPENDENCIES_SUMMARY_DIR | ${INTERNAL_DEPENDENCIES_SCRIPT_DIR}/summary | Contains everything (scripts, templates) to create the Markdown summary report
 INTERNAL_DEPENDENCIES_GRAPHS_DIR | ${INTERNAL_DEPENDENCIES_SCRIPT_DIR}/graphs | Contains everything (scripts, queries) to create graph visualizations
 JAVA_SUMMARY_DIR | ${JAVA_SCRIPT_DIR}/summary | Contains everything (scripts, templates) to create the Markdown summary report
+NEO4J_HTTP_PORT | 7474 | 
 NEO4J_EDITION | community | Choose "community" or "enterprise"
 NEO4J_VERSION | 2026.10.2 | 
 DATA_DIRECTORY | $( pwd -P )/data | Path where Neo4j writes its data to (outside tools dir)
 RUNTIME_DIRECTORY | $( pwd -P )/runtime | Path where Neo4j puts runtime data to (e.g. logs) (outside tools dir)
-NEO4J_HTTP_PORT | 7474 | Neo4j HTTP API port for executing queries
 NEO4J_HTTPS_PORT | 7473 | Neo4j HTTPS port for encrypted querying
 NEO4J_BOLT_PORT | 7687 | Neo4j's own "Bolt Protocol" port
 NEO4J_CONFIG_TEMPLATE | template-neo4j.conf | Name of the template file ("configuration" folder) for the Neo4j configuration. Defaults to "template-neo4j.conf".
