@@ -63,8 +63,14 @@ setupStronglyConnectedComponentsForSccVisualization() {
         "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Exists.cypher" \
         "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Write.cypher" \
         "${@}"
-    # Create component nodes and component-level dependencies (idempotent MERGE operations)
-    execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" "${@}"
+    
+    # Create component nodes and component-level dependencies
+    # Idempotent via CreateNode_Exists check: skips if nodes already created
+    execute_cypher_queries_until_results \
+        "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode_Exists.cypher" \
+        "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" \
+        "${@}"
+    
     execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateDependency.cypher" "${@}"
     # Always recreate the -components projection: the CSV phase uses a different projection name
     # so this projection is not in GDS memory. The delete is a safe no-op if not present.

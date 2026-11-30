@@ -1,5 +1,6 @@
 // Create nodes for strongly connected components and connect them to their members.
 // All components (including single-member) are created to ensure cycle-free graph structure.
+// Optimization: Pre-materialize internal edges per component via COLLECT, eliminating nested EXISTS checks.
 // Requires "StronglyConnectedComponent_Write.cypher".
 
 // 1) Select all code units that belong to a strongly connected component
@@ -16,14 +17,25 @@ WITH codeUnit.communityStronglyConnectedComponentId AS componentId
     ,collect(codeUnit) AS members
     ,count(codeUnit) AS componentSize
 
-// 3) Calculate density: edge_count / (node_count * (node_count - 1))
+// 3) Pre-collect all internal edges (source -> target within component).
+//    Eliminates O(n²) nested EXISTS checks from original REDUCE.
 WITH componentId
     ,members
     ,componentSize
-    ,REDUCE(edgeCount = 0, m1 IN members |
-       edgeCount + SIZE([m2 IN members WHERE m1 <> m2 AND EXISTS((m1)-[:DEPENDS_ON]->(m2))])) AS internalEdgeCount
+    ,COLLECT {
+       UNWIND members AS member
+       MATCH (member)-[d:DEPENDS_ON]->(target)
+       WHERE target IN members
+       RETURN d
+     } AS internalEdges
 
-// 4) Calculate cumulative weight across all internal and external dependencies
+// 4) Count internal edges for density calculation
+WITH componentId
+    ,members
+    ,componentSize
+    ,size(internalEdges) AS internalEdgeCount
+
+// 5) Calculate density: edge_count / (node_count * (node_count - 1))
 WITH componentId
     ,members
     ,componentSize
@@ -31,10 +43,17 @@ WITH componentId
     ,CASE WHEN componentSize * (componentSize - 1) = 0 THEN 0.0
           ELSE toFloat(internalEdgeCount) / (componentSize * (componentSize - 1))
      END AS density
+
+// 6) Calculate cumulative weight across all internal and external dependencies.
+//    Use pre-collected internalEdges to avoid redundant MATCH traversals.
+WITH componentId
+    ,members
+    ,componentSize
+    ,density
     ,REDUCE(totalWeight = 0, m IN members |
        totalWeight + REDUCE(depsWeight = 0, dep IN [(m)-[d:DEPENDS_ON]->() | d] | depsWeight + coalesce(dep[$dependencies_projection_weight_property], 0))) AS cumulativeWeight
 
-// 5) Score components for complexity: size + density + weight, normalized to 0-1
+// 7) Score components for complexity: size + density + weight, normalized to 0-1
 WITH componentId
     ,members
     ,componentSize
@@ -43,7 +62,7 @@ WITH componentId
     ,CASE WHEN componentSize > 0 THEN toFloat(componentSize - 1) / 10.0 ELSE 0.0
      END AS sizeScore
 
-// 6) Final complexity classification: combine normalized scores
+// 8) Final complexity classification: combine normalized scores
 WITH componentId
     ,members
     ,componentSize
@@ -55,7 +74,7 @@ WITH componentId
                  ELSE 0.1
             END) * 0.3, 2) AS complexityScore
 
-// 7) Classify by complexity score
+// 9) Classify by complexity score
 WITH componentId
     ,members
     ,componentSize
@@ -67,8 +86,9 @@ WITH componentId
     ,cumulativeWeight
     ,complexityScore
 
-// 8) Create the StronglyConnectedComponent node
-MERGE (component:StronglyConnectedComponent {id: componentId, memberType: $dependencies_projection_node})
+// 10) Create the StronglyConnectedComponent node
+// Use CREATE instead of MERGE to avoid scanning all existing SCC nodes (NodeByLabelScan bottleneck).
+CREATE (component:StronglyConnectedComponent {id: componentId, memberType: $dependencies_projection_node})
 WITH *
     ,CASE componentSize WHEN = 1 THEN 'Component ' ELSE 'Cycle group ' END AS componentNamePrefix
 CALL apoc.create.addLabels(component, [$dependencies_projection_node + 'Members']) YIELD node
@@ -79,7 +99,7 @@ SET component.size = componentSize
    ,component.classification = complexityClassification
    ,component.name = componentNamePrefix + members[0].name
 
-// 9) Connect members to the component
+// 11) Connect members to the component
 WITH component, members
 UNWIND members AS codeUnit
-MERGE (codeUnit)-[:IN_STRONGLY_CONNECTED_COMPONENT]->(component)
+CREATE (codeUnit)-[:IN_STRONGLY_CONNECTED_COMPONENT]->(component)

@@ -121,8 +121,14 @@ anomaly_detection_connected_components() {
     # Note: SCC requires a directed projection, so we use the -directed variant here
     execute_cypher_queries_until_results "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Exists.cypher" \
                                          "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Write.cypher" "dependencies_projection=${projectionName}" "dependencies_projection_node=${projectionNodeLabel}" "dependencies_projection_weight_property=${projectionWeightProperty}"
-    execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" "dependencies_projection=${projectionName}" "dependencies_projection_node=${projectionNodeLabel}" "dependencies_projection_weight_property=${projectionWeightProperty}"
+    
+    # Create StronglyConnectedComponent nodes and their member relationships
+    # Idempotent via CreateNode_Exists check: skips if nodes already created
+    execute_cypher_queries_until_results "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode_Exists.cypher" \
+                                         "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" "dependencies_projection_node=${projectionNodeLabel}" "dependencies_projection_weight_property=${projectionWeightProperty}"
+    
     execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateDependency.cypher" "dependencies_projection=${projectionName}" "dependencies_projection_node=${projectionNodeLabel}" "dependencies_projection_weight_property=${projectionWeightProperty}"
+    
     # Determines weakly connected components if not already done (using centralized queries)
     execute_cypher_queries_until_results "${CONNECTED_COMPONENTS_CYPHER_DIR}/WeaklyConnectedComponent_Exists.cypher" \
                                          "${CONNECTED_COMPONENTS_CYPHER_DIR}/WeaklyConnectedComponent_Write.cypher" "dependencies_projection=${projectionName}" "dependencies_projection_node=${projectionNodeLabel}" "dependencies_projection_weight_property=${projectionWeightProperty}"
