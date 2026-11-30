@@ -128,19 +128,21 @@ The pipeline merges them automatically: node symbols are deduplicated; edge refe
 | Variable            | Default      | Description                                                                                   |
 |---------------------|--------------|-----------------------------------------------------------------------------------------------|
 | `INDICES_DIRECTORY` | `indices`    | Directory containing `*.scip.json` files for import                                           |
-| `SCIP_IMPORT_MODE`  | `cross-file` | Extraction strategy. `cross-file` captures all symbol kinds that cross file boundaries (default, recommended). `kind-level` filters by SCIP kind numbers (legacy mode). |
+| `SCIP_IMPORT_MODE`  | `cross-file` | Extraction strategy. `cross-file` captures all symbol kinds that cross file boundaries (default, recommended). `kind-level` filters by SCIP kind numbers (legacy mode, deprecated in v6, to be removed in v7). |
 
 ## Import Modes
 
-The pipeline supports two extraction strategies, controlled by `SCIP_IMPORT_MODE`.
+The pipeline supports two extraction strategies, controlled by `SCIP_IMPORT_MODE`. The `cross-file` mode is the default and recommended choice. The `kind-level` mode is deprecated as of v6 and will be removed in v7.
 
 ### cross-file (default)
 
 Filters symbols by occurrence-based cross-file reference detection. A symbol is included only if it is referenced from at least one file other than its definition file. All symbol kinds are captured automatically. No manual kind-number mapping is needed when new languages or kinds are added. This is the recommended mode for all new analyses.
 
-### kind-level (legacy)
+### kind-level (legacy, deprecated)
 
-Filters symbols by hardcoded SCIP kind numbers (7=Class, 17=Function, 21=Interface, etc.). Produces separate node files for types, functions, variables, and fields. Use this mode only for compatibility with existing analyses.
+> **Deprecated in v6. Will be removed in v7.** Switch to `cross-file` mode for more complete and accurate symbol analysis.
+
+Filters symbols by hardcoded SCIP kind numbers (7=Class, 17=Function, 21=Interface, etc.). Produces separate node files for types, functions, variables, and fields. Use this mode only for compatibility with existing analyses during migration to `cross-file` mode.
 
 To use kind-level mode, set the environment variable before running `analyze.sh`:
 

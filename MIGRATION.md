@@ -4,17 +4,47 @@ This document describes breaking changes introduced in each major version and ho
 
 ---
 
-## Migration to v6.0.0 (upcoming)
+## Migrating to v6.0.0
 
-Version 6 adds support for module-level variables, constants, and class/interface fields in SCIP indices. Both features enrich the symbol dependency graph with initialization and field dependencies. Variables and fields are now included in the `SemanticCodeIndexInternalSymbol` label alongside types and functions.
-
-Version 6 also promotes `SCIP_IMPORT_MODE=cross-file` as the default extraction strategy, making it the recommended approach for new analyses.
+Version 6 extends SCIP analysis to cover all symbol kinds: functions, module-level variables, and class/interface fields are now fully supported alongside types. The cross-file import mode becomes the default extraction strategy. Neo4j v4 and the legacy `kind-level` import mode are deprecated and will be removed in v7.
 
 ---
 
-### 4. SCIP cross-file import mode (now default)
+### 1. SCIP projections now include functions (SemanticCodeIndexInternalType → SemanticCodeIndexInternalSymbol)
 
-**What changed:** The default SCIP extraction strategy is now `SCIP_IMPORT_MODE=cross-file`. This mode uses occurrence-based cross-file reference detection instead of hardcoded kind-number filtering. All symbol kinds that cross file boundaries are captured automatically. The legacy `kind-level` mode remains available for compatibility.
+**What changed (pull request [#680](https://github.com/JohT/code-graph-analysis-pipeline/pull/680)):**
+
+All SCIP-based projection analysis (graph algorithms, anomaly detection, node embeddings, internal dependencies) now use `SemanticCodeIndexInternalSymbol` instead of `SemanticCodeIndexInternalType`. This unified label covers both types and functions, enabling complete dependency analysis for languages that support module-level functions (TypeScript, Go, Python, Rust).
+
+| Domain | Old Report Directory | New Report Directory | Old Projection Name | New Projection Name |
+|--------|---|---|---|---|
+| graph-algorithms (centrality) | `SCIP_Semantic_Index_Type/centrality` | `SCIP_Semantic_Index_Symbol/centrality` | `scip-type-centrality` | `scip-symbol-centrality` |
+| graph-algorithms (community) | `SCIP_Semantic_Index_Type/communities` | `SCIP_Semantic_Index_Symbol/communities` | `scip-type-community` | `scip-symbol-community` |
+| graph-algorithms (similarity) | `SCIP_Semantic_Index_Type/similarity` | `SCIP_Semantic_Index_Symbol/similarity` | `scip-type-similarity` | `scip-symbol-similarity` |
+| internal-dependencies | `SCIP_Semantic_Index_Type` | `SCIP_Semantic_Index_Symbol` | `scip-type-topology` | `scip-symbol-topology` |
+| anomaly-detection | (same directory) | (same directory) | `scip-type-anomaly-detection` | `scip-symbol-anomaly-detection` |
+| archetypes | (same directory) | (same directory) | `scip-type-archetypes` | `scip-symbol-archetypes` |
+| node-embeddings | (same directory) | (same directory) | `scip-type-embeddings` | `scip-symbol-embeddings` |
+
+**Why this matters:**
+
+Previously, 243 types in the react-router TypeScript codebase received zero PageRank and were invisible to centrality, community detection, and similarity algorithms — even though they were called by functions. Functions are now included, providing a complete graph for accurate analysis of dependencies and code structure. For Java projects analyzed with SCIP, the symbol projection equals the type projection (Java methods are class-level, not module-level functions), so analysis results remain consistent.
+
+**Migration steps:**
+
+1. **Update custom scripts or downstream consumers:** If you reference the old report directories (e.g., `SCIP_Semantic_Index_Type/`) or projection names (e.g., `scip-type-centrality`), update them to use the new names (`SCIP_Semantic_Index_Symbol/`, `scip-symbol-centrality`).
+
+2. **Update analysis workspace paths:** If your workspace has previously generated reports in the old directories, they will no longer be updated. You can either:
+   - Delete the old directories manually to free up disk space
+   - Rename them if you want to keep the old results for comparison
+
+3. **Verify graph completeness:** Run centrality and community detection reports on TypeScript/Go/Python/Rust projects. You should now see all types included in the analysis, with functions contributing to dependency counts and centrality metrics.
+
+---
+
+### 2. SCIP cross-file import mode (now default)
+
+**What changed:** The default SCIP extraction strategy is now `SCIP_IMPORT_MODE=cross-file`. This mode uses occurrence-based cross-file reference detection instead of hardcoded kind-number filtering. All symbol kinds that cross file boundaries are captured automatically. The legacy `kind-level` mode remains available for compatibility but is deprecated from v6 and will be removed in v7.
 
 **Who is affected:** All users. If you have been explicitly setting `SCIP_IMPORT_MODE=kind-level`, your analyses will now use `cross-file` mode by default. If you explicitly set `SCIP_IMPORT_MODE=cross-file`, no action is needed.
 
@@ -25,15 +55,17 @@ Version 6 also promotes `SCIP_IMPORT_MODE=cross-file` as the default extraction 
 1. **Most users:** No action required. The pipeline automatically uses `cross-file` mode. Run `analyze.sh` as normal.
 
 2. **To use legacy kind-level mode:** If you need the old behavior for compatibility, explicitly set the environment variable before running `analyze.sh`:
+
    ```shell
    SCIP_IMPORT_MODE=kind-level analyze.sh --keep-running
    ```
+   Note: `kind-level` mode is deprecated in v6 and will be removed in v7.
 
 3. **Verify compatibility:** After running the pipeline with the new default, verify that reports generate as expected. Queries using `:SemanticCodeIndexInternalSymbol`, `:SemanticCodeIndexInternalType`, `:SemanticCodeIndexExternalType`, or `:DEPENDS_ON` work in both modes after the full enrichment pipeline runs.
 
 ---
 
-### 1. SCIP variable extraction (new feature, optional)
+### 3. SCIP variable extraction (new feature, optional)
 
 **What changed:**
 
@@ -67,7 +99,7 @@ Module-level variables often represent configuration, default values, or shared 
 
 ---
 
-### 2. SCIP field extraction (new feature, optional)
+### 4. SCIP field extraction (new feature, optional)
 
 **What changed:**
 
@@ -98,41 +130,14 @@ Fields represent the data structures in your codebase. Tracking field types and 
 
 ---
 
-## Migration to v6.0.0
+## Summary of v6.0.0 Breaking Changes
 
-v6 supports functions in SCIP indices, which introduces breaking changes to SCIP projections. Functions are now included in the `SemanticCodeIndexInternalSymbol` label, replacing the previous `SemanticCodeIndexInternalType` label used by reports.
+| Area | Breaking Change | Impact | Migration Effort |
+|------|-----------------|--------|------------------|
+| SCIP Projections | `SemanticCodeIndexInternalType` replaced by `SemanticCodeIndexInternalSymbol` | Report directories and projection names changed for some domains | Medium |
+| SCIP Import Mode | `cross-file` is the new default; `kind-level` is deprecated | Kind-level users see more symbols; existing queries still work after enrichment | Low |
 
----
-
-### 1. SCIP projections now include functions (SemanticCodeIndexInternalType → SemanticCodeIndexInternalSymbol)
-
-**What changed (pull request [#680](https://github.com/JohT/code-graph-analysis-pipeline/pull/680)):**
-
-All SCIP-based projection analysis (graph algorithms, anomaly detection, node embeddings, internal dependencies) now use `SemanticCodeIndexInternalSymbol` instead of `SemanticCodeIndexInternalType`. This unified label covers both types and functions, enabling complete dependency analysis for languages that support module-level functions (TypeScript, Go, Python, Rust).
-
-| Domain | Old Report Directory | New Report Directory | Old Projection Name | New Projection Name |
-|--------|---|---|---|---|
-| graph-algorithms (centrality) | `SCIP_Semantic_Index_Type/centrality` | `SCIP_Semantic_Index_Symbol/centrality` | `scip-type-centrality` | `scip-symbol-centrality` |
-| graph-algorithms (community) | `SCIP_Semantic_Index_Type/communities` | `SCIP_Semantic_Index_Symbol/communities` | `scip-type-community` | `scip-symbol-community` |
-| graph-algorithms (similarity) | `SCIP_Semantic_Index_Type/similarity` | `SCIP_Semantic_Index_Symbol/similarity` | `scip-type-similarity` | `scip-symbol-similarity` |
-| internal-dependencies | `SCIP_Semantic_Index_Type` | `SCIP_Semantic_Index_Symbol` | `scip-type-topology` | `scip-symbol-topology` |
-| anomaly-detection | (same directory) | (same directory) | `scip-type-anomaly-detection` | `scip-symbol-anomaly-detection` |
-| archetypes | (same directory) | (same directory) | `scip-type-archetypes` | `scip-symbol-archetypes` |
-| node-embeddings | (same directory) | (same directory) | `scip-type-embeddings` | `scip-symbol-embeddings` |
-
-**Why this matters:**
-
-Previously, 243 types in the react-router TypeScript codebase received zero PageRank and were invisible to centrality, community detection, and similarity algorithms — even though they were called by functions. Functions are now included, providing a complete graph for accurate analysis of dependencies and code structure. For Java projects analyzed with SCIP, the symbol projection equals the type projection (Java methods are class-level, not module-level functions), so analysis results remain consistent.
-
-**Migration steps:**
-
-1. **Update custom scripts or downstream consumers:** If you reference the old report directories (e.g., `SCIP_Semantic_Index_Type/`) or projection names (e.g., `scip-type-centrality`), update them to use the new names (`SCIP_Semantic_Index_Symbol/`, `scip-symbol-centrality`).
-
-2. **Update analysis workspace paths:** If your workspace has previously generated reports in the old directories, they will no longer be updated. You can either:
-   - Delete the old directories manually to free up disk space
-   - Rename them if you want to keep the old results for comparison
-
-3. **Verify graph completeness:** Run centrality and community detection reports on TypeScript/Go/Python/Rust projects. You should now see all types included in the analysis, with functions contributing to dependency counts and centrality metrics.
+For assistance, see [GETTING_STARTED.md](./GETTING_STARTED.md), [COMMANDS.md](./COMMANDS.md), or check the relevant domain READMEs.
 
 ---
 

@@ -71,7 +71,7 @@ The visualization below shows how `analyze.sh` orchestrates the entire analysis 
 
 The diagram illustrates:
 
-- **Setup Phase** (blue): Neo4j and JQAssistant initialization
+- **Setup Phase** (blue): Neo4j and jQAssistant initialization
 - **Scan & Analysis Phase** (green): Code scanning and change detection
 - **Prepare Phase** (orange): Database enrichment and validation
 - **Report Generation Phase** (purple): Dynamic discovery and execution of domain-specific reports
@@ -87,9 +87,9 @@ The [analyze.sh](./scripts/analysis/analyze.sh) command comes with these command
 
 - `--report Csv` only generates CSV reports. This speeds up the report generation and doesn't depend on Python or any other related dependencies. The default value is `All` to generate all reports. `DatabaseCsvExport` exports the whole graph database as a CSV file (performance intense, check if there are security concerns first).
 
-- `--profile Neo4jv4` uses the older long term support (june 2023) version v4.4.x of Neo4j and suitable compatible versions of plugins and JQAssistant. Without specifying a profile, the newest versions will be used. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
+- `--profile Neo4jv4` uses the deprecated long term support (June 2023) version v4.4.x of Neo4j and suitable compatible versions of plugins and jQAssistant. **Deprecated in v6. Neo4j v4 will be removed in v7. Migrate to Neo4j v5 or the latest version.** Without specifying a profile, the newest versions will be used. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
 
-- `--profile Neo4jv5` uses the older long term support (march 2025) version v5.26.x of Neo4j and suitable compatible versions of plugins and JQAssistant. Without specifying a profile, the newest versions will be used. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
+- `--profile Neo4jv5` uses the older long term support (March 2025) version v5.26.x of Neo4j and suitable compatible versions of plugins and jQAssistant. Without specifying a profile, the newest versions will be used. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
 
 - `--profile Neo4j-latest-continue-on-scan-errors` is based on the default profile (`Neo4j-latest`) but uses the jQAssistant configuration template [template-neo4jv5-jqassistant-continue-on-error.yaml](./scripts/configuration/template-neo4jv5-jqassistant-continue-on-error.yaml) to continue on scan error instead of failing fast. This is temporarily useful when there is a known error that needs to be ignored. It is still recommended to use the default profile and fail fast if there is something wrong. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
 

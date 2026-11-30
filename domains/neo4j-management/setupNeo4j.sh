@@ -31,6 +31,11 @@ NEO4J_APOC_CONFIG="${NEO4J_INSTALLATION_DIRECTORY}/conf/apoc.conf"
 NEO4J_APOC_PLUGIN_ARTIFACT="apoc-${NEO4J_APOC_PLUGIN_VERSION}-${NEO4J_APOC_PLUGIN_EDITION}.jar"
 NEO4J_MAJOR_VERSION_NUMBER=$(echo "$NEO4J_VERSION" | cut -d'.' -f1) # First part of the version number (=major version number)
 
+# Warn if Neo4j v4 is used (deprecated in v6, to be removed in v7)
+if [ "${NEO4J_MAJOR_VERSION_NUMBER}" = "4" ]; then
+    echo -e "\033[0;33msetupNeo4j: Deprecation Warning: Neo4j v4 is deprecated as of release v6. It will no longer receive updates or bug fixes and will be removed in v7. Consider upgrading to Neo4j v5 or the latest version.\033[0m" >&2
+fi
+
 ## Get this domain directory if not already set
 # Even if $BASH_SOURCE is made for Bourne-like shells it is also supported by others and therefore here the preferred solution. 
 # CDPATH reduces the scope of the cd command to potentially prevent unintended directory changes.
