@@ -71,7 +71,14 @@ runStronglyConnectedComponents() {
         "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Exists.cypher" \
         "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_Write.cypher" \
         "${@}"
-    execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" "${@}"
+    
+    # Create StronglyConnectedComponent nodes and their member relationships
+    # Idempotent via CreateNode_Exists check: skips if nodes already created
+    execute_cypher_queries_until_results \
+        "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode_Exists.cypher" \
+        "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateNode.cypher" \
+        "${@}"
+    
     execute_cypher "${CONNECTED_COMPONENTS_CYPHER_DIR}/StronglyConnectedComponent_CreateDependency.cypher" "${@}"
 
     # Extract CSV reports to the report directory
