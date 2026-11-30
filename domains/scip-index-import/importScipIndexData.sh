@@ -242,7 +242,8 @@ elif [ "${SCIP_IMPORT_MODE}" = "cross-file" ]; then
     execute_cypher "${ENRICHMENT_QUERIES_DIR}/Add_SCIP_Cross_File_Internal_Executable_Label.cypher"
     execute_cypher "${ENRICHMENT_QUERIES_DIR}/Add_SCIP_Cross_File_External_Type_Label.cypher"
 else
-    # Kind-level LOAD CSV path (default): convert, clean up, apply constraints, then import nodes and edges
+    # Kind-level LOAD CSV path: convert, clean up, apply constraints, then import nodes and edges
+    logWarning "SCIP_IMPORT_MODE=kind-level is deprecated as of v6 and will be removed in v7. Switch to SCIP_IMPORT_MODE=cross-file (the new default) for more complete and accurate symbol analysis. See SCIP.md for details."
     echo "importScipIndexData: $(date +'%Y-%m-%dT%H:%M:%S%z') Converting SCIP index files to CSV (kind-level mode)..."
     ( INDICES_DIRECTORY="${INDICES_DIRECTORY}" IMPORT_DIRECTORY="${IMPORT_DIRECTORY}" bash "${SCIP_INDEX_IMPORT_SCRIPT_DIR}/convertScipIndexToCsvForNeo4jImport.sh" )
 

@@ -37,6 +37,8 @@ Curious? Explore the examples at [code-graph-analysis-examples](https://github.c
 
 ### :newspaper: News
 
+- November 2026: Version 6.0.0 introduces cross-file SCIP analysis as the new default, full symbol support (functions, variables, fields), Minimum Feedback Arc Set (MFAS) for cyclic dependency resolution, and Strongly Connected Component (SCC) graph visualizations. Neo4j v4 and the legacy `kind-level` SCIP import mode are deprecated. See [CHANGELOG.md](./CHANGELOG.md).
+- November 2026: Migrated to [Neo4j 2026.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025-2026/upgrade) and Java 25.
 - October 2026: Version 5.0.0 introduces multi-language support via [SCIP](https://github.com/sourcegraph/scip) (Semantic Code Intelligence Protocol). Analyze Python, C++, Go, Rust, TypeScript, and Java using pre-built SCIP index files. See [CHANGELOG.md](./CHANGELOG.md).
 - May 2026: Version 4.0.0 introduces **independently-runnable analysis domains**. Select specific domains via `--domain` or exclude with `--exclude-domain`. No more monolithic execution. See [MIGRATION.md](./MIGRATION.md) for details.
 - November 2025: Removed deprecated (since version 2.x) "graph-visualization" node package
@@ -46,7 +48,6 @@ Curious? Explore the examples at [code-graph-analysis-examples](https://github.c
 - August 2025: Association rule mining for co-changing files in git history
 - August 2025: Anomaly detection powered by unsupervised machine learning and explainable AI
 - May 2025: Migrated to [Neo4j 2025.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025/upgrade) and Java 21.
-- November 2026: Migrated to [Neo4j 2026.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025-2026/upgrade) and Java 25.
 
 ## :compass: Domains
 
@@ -158,6 +159,11 @@ This could be as simple as running the following command in your Typescript proj
 
 - The cloned repository or source project needs to be copied into the directory called `source` within the analysis workspace, so that it will also be picked up during scan by [resetAndScan.sh](./scripts/resetAndScan.sh) and optional [importGit.sh](./domains/git-history/import/importGit.sh).
 
+### Additional Prerequisites for multi-language analysis via SCIP
+
+- [scip CLI](https://github.com/scip-code/scip/releases) for converting binary SCIP index files (`.scip`) to JSON format (`.scip.json`). Use the helper script `domains/scip-index-import/examples/installScipCli.sh` to install it in the analysis workspace.
+- A language-specific SCIP indexer. See [SCIP.md](./SCIP.md#user-workflow) for a full list of supported languages and step-by-step instructions.
+
 ## :rocket: Getting Started
 
 See [GETTING_STARTED.md](./GETTING_STARTED.md) on how to get started on your local machine.
@@ -165,7 +171,7 @@ See [GETTING_STARTED.md](./GETTING_STARTED.md) on how to get started on your loc
 ## :rocket: Integration
 
 See [INTEGRATION.md](./INTEGRATION.md) on how to integrate code analysis in your continuous integration pipeline.
-Currently (2025), only GitHub Actions are supported.
+Currently, only GitHub Actions are supported.
 
 ## :gear: How the Pipeline Works
 
@@ -329,6 +335,18 @@ The [Code Structure Analysis Pipeline](./.github/workflows/internal-java-code-an
   ```shell
   ./../../scripts/analysis/analyze.sh --skip-jqassistant --domain java
   ```
+
+- Why are my SCIP report directories named `SCIP_Semantic_Index_Symbol` instead of `SCIP_Semantic_Index_Type`?  
+  👉 SCIP projections were renamed in v6 to reflect that all symbol kinds (types, functions, variables, fields) are now analyzed together. The old `SCIP_Semantic_Index_Type` directories are no longer updated. See [MIGRATION.md](./MIGRATION.md) for the full mapping table.
+
+- How can I keep using the legacy SCIP `kind-level` import mode?  
+  👉 Set `SCIP_IMPORT_MODE=kind-level` before running `analyze.sh`:
+
+  ```shell
+  SCIP_IMPORT_MODE=kind-level ./../../scripts/analysis/analyze.sh
+  ```
+
+  Note: `kind-level` mode is deprecated in v6 and will be removed in v7. See [SCIP.md](./SCIP.md#import-modes) for details.
 
 ## 🕸 Web References
 

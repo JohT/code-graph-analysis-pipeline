@@ -45,6 +45,11 @@ SCIP_INDEX_CHANGE_DETECTION_HASH_FILE="${INDICES_DIRECTORY}/scipIndexChangeDetec
 # kind-level: legacy mode; uses kind-level admin CSV format.
 SCIP_IMPORT_MODE=${SCIP_IMPORT_MODE:-"cross-file"}
 
+# Warn if kind-level mode is used (deprecated in v6, to be removed in v7)
+if [ "${SCIP_IMPORT_MODE}" = "kind-level" ]; then
+    echo -e "\033[0;33mimportScipIndexDataWithAdminImport: Deprecation Warning: SCIP_IMPORT_MODE=kind-level is deprecated as of v6 and will be removed in v7. Switch to SCIP_IMPORT_MODE=cross-file (the new default) for more complete and accurate symbol analysis. See SCIP.md for details.\033[0m" >&2
+fi
+
 # Source operatingSystemFunctions.sh for ifWindows(); compute scriptExtension after sourcing
 # shellcheck disable=SC1091
 source "${SCRIPTS_DIR}/operatingSystemFunctions.sh"

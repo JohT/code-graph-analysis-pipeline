@@ -2,6 +2,53 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.0 - Full SCIP symbol support, cyclic dependency improvements, and Neo4j v4 deprecation
+
+### ✨ Highlights
+
+* **SCIP cross-file import mode (new default)** - The `cross-file` extraction strategy is now the default. It detects symbols using occurrence-based cross-file reference detection, capturing all symbol kinds automatically without hardcoded kind-number filters. More complete and accurate than the deprecated `kind-level` mode. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/693
+* **Full SCIP symbol support** - Functions, module-level variables, and class/interface fields are now fully supported across all analysis domains alongside types. This completes the SCIP symbol model and enables richer dependency analysis for TypeScript, Go, Python, Rust, and other languages. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/680, https://github.com/JohT/code-graph-analysis-pipeline/pull/691
+* **Cyclic dependency analysis extended** - The cyclic dependencies domain now includes Strongly Connected Component (SCC) graph visualization and the new Minimum Feedback Arc Set (MFAS) algorithm for identifying the smallest set of edges that break all dependency cycles. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/697, https://github.com/JohT/code-graph-analysis-pipeline/pull/701
+
+### 🚀 Features
+
+#### SCIP Analysis
+
+* **SCIP cross-file import mode (new default)** - Replaces the legacy `kind-level` mode as the default. Uses occurrence-based cross-file reference detection instead of hardcoded SCIP kind numbers. All symbol kinds that cross file boundaries are captured automatically. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/693
+* **SCIP function support across all domains** - Module-level functions are now included in graph algorithms, anomaly detection, node embeddings, archetypes, internal dependencies, overview, external dependencies, and cyclic dependencies. All SCIP projections now use `SemanticCodeIndexInternalSymbol` instead of `SemanticCodeIndexInternalType`. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/680
+* **SCIP variable and field support** - Module-level variables (TypeScript, Python, Go, Rust) and class/interface fields are now extracted from SCIP indices as dedicated node types. Initialization dependencies (`initializes_with_function`, `initializes_with_type`, `initializes_with_variable`) and field usage (`uses_field`, `field_typed_with`) are captured as new edge types. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/691
+* **SCIP directory-level cyclic dependency visualization** - Strongly Connected Component (SCC) File nodes now carry directory and file extension metadata. Directory-level cyclic dependency graphs are generated for SCIP-indexed projects. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/696
+
+#### Cyclic Dependencies
+
+* **Strongly Connected Component (SCC) analysis in cyclic dependencies** - Strongly Connected Component (SCC) graph visualization and CSV reports are now part of the cyclic dependencies domain. Cross-module cycles are prioritized over parent-child cycles in reports. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/697
+* **Minimum Feedback Arc Set (MFAS) for cycle resolution** - New algorithm finds the minimum set of relationships to remove to break all dependency cycles. Included in both Markdown summary reports and Python chart reports. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/701
+* **Strongly Connected Component (SCC) node creation performance** - Strongly Connected Component (SCC) node creation is 50-100x faster on large graphs. Database hits reduced from 247 million to near zero through MERGE-to-CREATE optimization and subquery-based edge pre-materialization. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/706
+
+#### Infrastructure
+
+* **Secure Neo4j start across workspaces** - The Neo4j start script now detects if a different workspace is already running Neo4j and prevents overwriting it. Avoids data loss from accidentally running two workspaces side by side. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/702
+* **Java 25 and Neo4j 2026.x** - Updated default Java version to 25 and Neo4j to 2026.10.x. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/703
+
+### 🐛 Bug Fixes
+
+* **Fix missing edge property between Strongly Connected Components** - Corrected a missing or incorrect relationship property on edges between Strongly Connected Component (SCC) nodes. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/700
+* **Fix SCIP admin import password expiration** - The SCIP index admin import script now handles Neo4j password expiration correctly on the first run. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/697
+* **Fix node embedding UMAP initialization for small datasets** - UMAP initialization no longer fails for datasets too small for the default initialization strategy. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/693
+* **Fix SCIP external node removal** - External nodes that are also defined as internal symbols are now correctly removed during SCIP enrichment. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/696
+
+### ⚠️ Breaking Changes
+
+See [MIGRATION.md](./MIGRATION.md) for full migration steps.
+
+* **SCIP projections now use `SemanticCodeIndexInternalSymbol`** - All SCIP-based projection analysis now uses `SemanticCodeIndexInternalSymbol` instead of `SemanticCodeIndexInternalType`. Report directories and projection names changed for some domains. See [MIGRATION.md](./MIGRATION.md).
+* **SCIP cross-file import mode is the new default** - `SCIP_IMPORT_MODE` now defaults to `cross-file`. The `kind-level` mode is deprecated and will be removed in v7. Set `SCIP_IMPORT_MODE=kind-level` explicitly to keep legacy behavior.
+
+### 🗑️ Deprecated
+
+* **Neo4j v4** - The `--profile Neo4jv4` profile is deprecated in v6. Neo4j v4 will continue to work in v6 without updates or bug fixes but will be removed in v7. Migrate to Neo4j v5 or the latest version.
+* **SCIP `kind-level` import mode** - `SCIP_IMPORT_MODE=kind-level` is deprecated in v6 and will be removed in v7. Switch to `SCIP_IMPORT_MODE=cross-file` (the new default) for more complete and accurate symbol analysis.
+
 ## v5.0.1 - Bug fixes for SCIP processing and report generation
 
 ### 🐛 Bug Fixes
