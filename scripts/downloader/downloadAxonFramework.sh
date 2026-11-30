@@ -84,7 +84,7 @@ elif [ "${ARTIFACT_MAJOR_VERSION}" -eq 5 ] && [ -n "${ARTIFACT_MINOR_VERSION}" ]
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}.extensions.spring" -a "axon-spring-boot-autoconfigure" -v "${ARTIFACTS_VERSION}" || exit 2
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}.extensions.tracing" -a "axon-tracing-opentelemetry" -v "${ARTIFACTS_VERSION}" || exit 2
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}.extensions.metrics" -a "axon-metrics-micrometer" -v "${ARTIFACTS_VERSION}" || exit 2
-else
+elif [ "${ARTIFACT_MAJOR_VERSION}" -eq 5 ] && [ -n "${ARTIFACT_MINOR_VERSION}" ] && [ "${ARTIFACT_MINOR_VERSION}" -lt 2 ]; then
   echo "download${ANALYSIS_NAME}: Downloading AxonFramework artifacts for version v5.1.x or higher (${ARTIFACTS_VERSION}). Using groupId ${ARTIFACTS_GROUP}, ${AXONIQ_FRAMEWORK} and ${ARTIFACTS_GROUP}.extensions..."
   
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-eventsourcing" -v "${ARTIFACTS_VERSION}" || exit 2
@@ -98,6 +98,19 @@ else
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${AXONIQ_FRAMEWORK}" -a "axoniq-spring-boot-autoconfigure" -v "${ARTIFACTS_VERSION}" || exit 2
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}.extensions.tracing" -a "axon-tracing-opentelemetry" -v "${ARTIFACTS_VERSION}" || exit 2
   source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}.extensions.metrics" -a "axon-metrics-micrometer" -v "${ARTIFACTS_VERSION}" || exit 2
+else
+  echo "download${ANALYSIS_NAME}: Downloading AxonFramework artifacts for version v5.2.x or higher (${ARTIFACTS_VERSION}). Using groupId ${ARTIFACTS_GROUP}, ${AXONIQ_FRAMEWORK} and ${ARTIFACTS_GROUP}.extensions..."
+  
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-eventsourcing" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-messaging" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-modelling" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-test" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${AXONIQ_FRAMEWORK}" -a "axon-server-connector" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-common" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-update" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${ARTIFACTS_GROUP}" -a "axon-conversion" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${AXONIQ_FRAMEWORK}" -a "axoniq-spring-boot-autoconfigure" -v "${ARTIFACTS_VERSION}" || exit 2
+  source "${SCRIPTS_DIR}/downloadMavenArtifact.sh" -g "${AXONIQ_FRAMEWORK}" -a "axoniq-tracing-micrometer" -v "${ARTIFACTS_VERSION}" || exit 2
 fi
 
 # Download the git history (bare clone without working tree) into the "source" folder.
