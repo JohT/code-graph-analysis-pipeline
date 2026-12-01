@@ -11,7 +11,8 @@
 # Requires executeQueryFunctions.sh, cleanupAfterReportGeneration.sh
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
-set -o errexit -o pipefail
+set -o errexit -o pipefail -o nounset
+IFS=$'\n\t'
 
 # Overrideable Constants (defaults also defined in sub scripts)
 REPORTS_DIRECTORY=${REPORTS_DIRECTORY:-"reports"}
@@ -141,7 +142,7 @@ anomaly_detection_front_matter_metadata_head() {
     # The latest tag can always be determined by reading the remote repository. However, this doesn't support working offline.  
     # Therefore, git describe is used which - on the other hand - requires tags to be fetched which requires GitHub Action checkout parameter fetch-tags.
     #latest_tag="$(git ls-remote --tags origin | grep -v '\^{}' | tail -n1 | awk '{print $2}' | sed 's|refs/tags/||')"
-    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags)"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
     
     local analysis_directory
     analysis_directory="${PWD##*/}"
@@ -218,8 +219,27 @@ anomaly_detection_report "${ALGORITHM_NODE}=SemanticCodeIndexArtifact" "${ALGORI
 # Must be done before finalize_report() to keep the report structure clean.
 source "${SCRIPTS_DIR}/cleanupAfterReportGeneration.sh" "${FULL_REPORT_DIRECTORY}"
 
-# ---------------------------------------------------------------
-
-anomaly_detection_finalize_report
+# Check if report is empty (no data files, only Markdown)
+if ! find "${FULL_REPORT_DIRECTORY}" -maxdepth 2 -type f ! -name "*.md" ! -name ".DS_Store" ! -name ".gitkeep" ! -name "*.svg" 2>/dev/null | grep -q .; then
+    # Folder is empty: generate simple report from template
+    current_date="$(date +'%Y-%m-%d')"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
+    analysis_directory="${PWD##*/}"
+    
+    {
+        echo "---"
+        echo "title: \"Anomaly Detection Report\""
+        echo "generated: \"${current_date}\""
+        echo "model_version: \"${latest_tag}\""
+        echo "dataset: \"${analysis_directory}\""
+        echo "authors: [\"JohT/code-graph-analysis-pipeline\"]"
+        echo "---"
+        echo ""
+        cat "${ANOMALY_DETECTION_SUMMARY_DIR}/report_no_data.template.md"
+    } > "${FULL_REPORT_DIRECTORY}/anomaly_detection_report.md"
+else
+    # Has data: use full template with sections
+    anomaly_detection_finalize_report
+fi
 
 echo "anomalyDetectionSummary: $(date +'%Y-%m-%dT%H:%M:%S%z') Successfully finished."

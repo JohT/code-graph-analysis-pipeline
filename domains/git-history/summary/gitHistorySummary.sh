@@ -11,7 +11,8 @@
 # Requires executeQueryFunctions.sh, cleanupAfterReportGeneration.sh
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
-set -o errexit -o pipefail
+set -o errexit -o pipefail -o nounset
+IFS=$'\n\t'
 
 # Overrideable Constants (defaults also defined in sub scripts)
 REPORTS_DIRECTORY=${REPORTS_DIRECTORY:-"reports"}
@@ -49,7 +50,7 @@ git_history_front_matter() {
     current_date="$(date +'%Y-%m-%d')"
 
     local latest_tag
-    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags)"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
 
     local analysis_directory
     analysis_directory="${PWD##*/}"
@@ -267,4 +268,25 @@ REPORT_NAME="git-history"
 FULL_REPORT_DIRECTORY="${REPORTS_DIRECTORY}/${REPORT_NAME}"
 mkdir -p "${FULL_REPORT_DIRECTORY}"
 
-assemble_git_history_report
+# Check if report is empty (no data files, only Markdown)
+if ! find "${FULL_REPORT_DIRECTORY}" -maxdepth 2 -type f ! -name "*.md" ! -name ".DS_Store" ! -name ".gitkeep" ! -name "*.svg" 2>/dev/null | grep -q .; then
+    # Folder is empty: generate simple report from template
+    current_date="$(date +'%Y-%m-%d')"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
+    analysis_directory="${PWD##*/}"
+    
+    {
+        echo "---"
+        echo "title: \"Git History Report\""
+        echo "generated: \"${current_date}\""
+        echo "model_version: \"${latest_tag}\""
+        echo "dataset: \"${analysis_directory}\""
+        echo "authors: [\"JohT/code-graph-analysis-pipeline\"]"
+        echo "---"
+        echo ""
+        cat "${GIT_HISTORY_SUMMARY_DIR}/report_no_data.template.md"
+    } > "${FULL_REPORT_DIRECTORY}/git_history_report.md"
+else
+    # Has data: use full template with sections
+    assemble_git_history_report
+fi
