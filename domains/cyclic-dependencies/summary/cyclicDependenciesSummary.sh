@@ -42,7 +42,7 @@ cyclic_dependencies_front_matter() {
     current_date="$(date +'%Y-%m-%d')"
 
     local latest_tag
-    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags)"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
 
     local analysis_directory
     analysis_directory="${PWD##*/}"
@@ -307,4 +307,26 @@ REPORT_NAME="cyclic-dependencies"
 FULL_REPORT_DIRECTORY="${REPORTS_DIRECTORY}/${REPORT_NAME}"
 mkdir -p "${FULL_REPORT_DIRECTORY}"
 
-assemble_cyclic_dependencies_report
+# Check if report is empty (no data files, only Markdown)
+# If empty after cleanup, use the simple "no data" template instead of full template
+if ! find "${FULL_REPORT_DIRECTORY}" -maxdepth 2 -type f ! -name "*.md" ! -name ".DS_Store" ! -name ".gitkeep" ! -name "*.svg" 2>/dev/null | grep -q .; then
+    # Folder is empty: generate simple report from template
+    current_date="$(date +'%Y-%m-%d')"
+    latest_tag="$(git for-each-ref --sort=-creatordate --count=1 --format '%(refname:short)' refs/tags || echo 'unknown')"
+    analysis_directory="${PWD##*/}"
+    
+    {
+        echo "---"
+        echo "title: \"Cyclic Dependencies Report\""
+        echo "generated: \"${current_date}\""
+        echo "model_version: \"${latest_tag}\""
+        echo "dataset: \"${analysis_directory}\""
+        echo "authors: [\"JohT/code-graph-analysis-pipeline\"]"
+        echo "---"
+        echo ""
+        cat "${CYCLIC_DEPENDENCIES_SUMMARY_DIR}/report_no_data.template.md"
+    } > "${FULL_REPORT_DIRECTORY}/cyclic_dependencies_report.md"
+else
+    # Has data: use full template with sections
+    assemble_cyclic_dependencies_report
+fi
