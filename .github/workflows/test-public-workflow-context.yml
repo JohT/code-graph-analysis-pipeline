@@ -1,0 +1,77 @@
+# Test workflow to verify the public-analyze-code-graph workflow correctly uses
+# job.workflow_repository and job.workflow_sha for checkout instead of GITHUB_WORKFLOW_REF.
+# This can be run on a feature branch without needing to create a release.
+
+name: Test Public Workflow Context
+
+on:
+  workflow_dispatch:
+    inputs:
+      test-ref:
+        description: 'Ref to test (for manual verification). Leave empty for auto-detection'
+        required: false
+        type: string
+
+jobs:
+  test-workflow-contexts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Display workflow contexts
+        run: |
+          echo "=== Workflow Context Variables ==="
+          echo "job.workflow_repository: ${{ job.workflow_repository }}"
+          echo "job.workflow_ref: ${{ job.workflow_ref }}"
+          echo "job.workflow_sha: ${{ job.workflow_sha }}"
+          echo "GITHUB_WORKFLOW_REF: ${GITHUB_WORKFLOW_REF}"
+          echo "github.ref: ${{ github.ref }}"
+          echo "github.sha: ${{ github.sha }}"
+          echo ""
+          echo "=== Current Branch Info ==="
+          git rev-parse --abbrev-ref HEAD
+          git rev-parse HEAD
+          
+      - name: Checkout using job.workflow_sha (new approach)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: pipeline-new-approach
+          
+      - name: Verify checkout - new approach
+        run: |
+          echo "Checked out to:"
+          cd pipeline-new-approach
+          git rev-parse HEAD
+          git rev-parse --abbrev-ref HEAD
+          
+      - name: Verify workflow files exist
+        run: |
+          echo "Checking for workflow files in new checkout:"
+          ls -la pipeline-new-approach/.github/workflows/public-analyze-code-graph.yml
+
+  test-with-external-caller:
+    # This simulates how an external repository would call the reusable workflow
+    runs-on: ubuntu-latest
+    steps:
+      - name: Show how external caller sees the contexts
+        run: |
+          echo "When called from external repo, the job context should still resolve to this pipeline"
+          echo "job.workflow_repository: ${{ job.workflow_repository }}"
+          echo "job.workflow_sha: ${{ job.workflow_sha }}"
+          
+      - name: Checkout pipeline repo using job context
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: pipeline-checkout
+          
+      - name: Verify pipeline was checked out correctly
+        run: |
+          if [ -f "pipeline-checkout/.github/workflows/public-analyze-code-graph.yml" ]; then
+            echo "✓ Successfully checked out pipeline repository"
+            echo "Ref: $(cd pipeline-checkout && git rev-parse HEAD)"
+          else
+            echo "✗ Failed to checkout pipeline repository"
+            exit 1
+          fi

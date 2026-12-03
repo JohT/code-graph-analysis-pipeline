@@ -182,17 +182,11 @@ jobs:
       - name: Assemble ENVIRONMENT_INFO
         run: echo "ENVIRONMENT_INFO=java-${{ matrix.java }}-python-${{ matrix.python }}-miniforge-${{ matrix.miniforge }}" >> $GITHUB_ENV
       
-      - name: Derive pipeline ref from workflow reference
-        id: derive-pipeline-ref
-        run: |
-          derived_ref="${GITHUB_WORKFLOW_REF##*@}"
-          echo "pipeline-ref=${derived_ref}" >> "$GITHUB_OUTPUT"
-
       - name: (Code Analysis Setup) Checkout code-graph-analysis-pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: JohT/code-graph-analysis-pipeline
-          ref: ${{ inputs.ref || steps.derive-pipeline-ref.outputs.pipeline-ref }}
+          repository: ${{ job.workflow_repository || 'JohT/code-graph-analysis-pipeline' }}
+          ref: ${{ inputs.ref || job.workflow_sha }}
           persist-credentials: false
           fetch-tags: true
 
