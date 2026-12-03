@@ -4,7 +4,7 @@ This document describes breaking changes introduced in each major version and ho
 
 ---
 
-## Upcoming Changes
+## Migrating to v6.0.1
 
 ---
 

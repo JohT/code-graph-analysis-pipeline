@@ -2,6 +2,23 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.1 - Quality improvements and SVG optimization
+
+### 🚀 Improvements
+
+* **Automatic pipeline `ref` derivation from workflow version** - The public workflow (`public-analyze-code-graph.yml`) now automatically derives the correct pipeline ref from the workflow version it was called with (e.g., `refs/tags/v6.0.0` when called as `@v6.0.0`). The `ref` input parameter is now optional and only needed to override this automatic derivation. If you use the workflow and previously relied on `ref` defaulting to `main`, you may need to adjust your workflow call or explicitly pass `ref: main`. See [INTEGRATION.md](./INTEGRATION.md) for details. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/709
+* **SVG minification** - Analysis result SVG files are now minified to save disk space, reducing artifact size without affecting visual quality. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/709
+* **Empty report handling** - Markdown summaries are now tailored when reports contain no data, providing clear context instead of empty tables. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/708
+
+### ⚠️ Potential Breaking Changes
+
+* **Report size optimization** - The git-history report `List_git_files_with_commit_statistics_by_author` is now limited to 1,000 entries (most commit-active pairs) instead of returning all file/author pairs. Keeps large repository artifacts focused on code that changes most frequently. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/709
+
+### 🔧 Other Changes
+
+* Added example for Minimum Feedback Arc Set (MFAS) algorithm usage.
+* Updated AxonFramework example analysis (AxonFramework v5.4.2).
+
 ## v6.0.0 - Full SCIP symbol support, cyclic dependency improvements, and Neo4j v4 deprecation
 
 ### ✨ Highlights
