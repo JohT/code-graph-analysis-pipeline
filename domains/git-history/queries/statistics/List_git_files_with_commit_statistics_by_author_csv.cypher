@@ -22,4 +22,5 @@ RETURN git_repository.name + '/' + coalesce(git_file.relativePath, git_file.file
       ,duration.inDays(max(fileCreatedAtTimestamp), datetime()).days          AS daysSinceLastCreation
       ,duration.inDays(max(fileLastModificationAtTimestamp), datetime()).days AS daysSinceLastModification
       ,max(git_commit.hash)                                  AS maxCommitSha
-ORDER BY filePath ASCENDING, commitCount DESCENDING
+ORDER BY commitCount DESCENDING, filePath ASCENDING
+LIMIT 1000

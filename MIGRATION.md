@@ -4,6 +4,30 @@ This document describes breaking changes introduced in each major version and ho
 
 ---
 
+## Upcoming Changes
+
+---
+
+### 1. `List_git_files_with_commit_statistics_by_author` limited to 1,000 entries
+
+**What changed:**
+
+The git-history report `List_git_files_with_commit_statistics_by_author` now returns at most 1,000 rows, ordered by commit count (most committed file/author pairs first). Previously it returned all file/author pairs without bound.
+
+**Why this matters:**
+
+For large repositories with many files and contributors the report could grow to hundreds of thousands of rows, making artifacts unnecessarily large. Limiting to the 1,000 most commit-active file/author pairs keeps the data focused on the code that changes most often. Charts generated from this data (directory-level treemaps in `gitHistoryCharts.py`) continue to reflect the busiest parts of the codebase, which is their intended purpose.
+
+**Migration steps:**
+
+Downstream consumers that relied on seeing all file/author pairs will now see only the top 1,000. If a higher limit is needed, adjust the `LIMIT` clause in all three query variants:
+
+- `domains/git-history/queries/statistics/List_git_files_with_commit_statistics_by_author.cypher`
+- `domains/git-history/queries/statistics/List_git_files_with_commit_statistics_by_author_csv.cypher`
+- `domains/git-history/queries/statistics/List_git_files_with_commit_statistics_by_author_aggregated.cypher`
+
+---
+
 ## Migrating to v6.0.0
 
 Version 6 extends SCIP analysis to cover all symbol kinds: functions, module-level variables, and class/interface fields are now fully supported alongside types. The cross-file import mode becomes the default extraction strategy. Neo4j v4 and the legacy `kind-level` import mode are deprecated and will be removed in v7.

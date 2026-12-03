@@ -70,8 +70,11 @@ on:
         default: 'false'      
       ref:
         description: >
-          The branch, tag or SHA of the code-graph-analysis-pipeline to checkout. 
-          Default: "main"
+          The branch, tag or SHA of the code-graph-analysis-pipeline to checkout.
+          Usually not needed. The pipeline automatically derives the correct ref
+          from the workflow version it was called with (for example, 'refs/tags/v6.0.0'
+          when called as '@v6.0.0'). Only set this to override the automatic derivation.
+          Default: auto-derived from the workflow version
         required: false
         type: string
         default: ''
@@ -179,11 +182,17 @@ jobs:
       - name: Assemble ENVIRONMENT_INFO
         run: echo "ENVIRONMENT_INFO=java-${{ matrix.java }}-python-${{ matrix.python }}-miniforge-${{ matrix.miniforge }}" >> $GITHUB_ENV
       
+      - name: Derive pipeline ref from workflow reference
+        id: derive-pipeline-ref
+        run: |
+          derived_ref="${GITHUB_WORKFLOW_REF##*@}"
+          echo "pipeline-ref=${derived_ref}" >> "$GITHUB_OUTPUT"
+
       - name: (Code Analysis Setup) Checkout code-graph-analysis-pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: JohT/code-graph-analysis-pipeline
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || steps.derive-pipeline-ref.outputs.pipeline-ref }}
           persist-credentials: false
           fetch-tags: true
 
@@ -348,12 +357,27 @@ jobs:
         run: |
           TYPESCRIPT_SCAN_HEAP_MEMORY=${{ inputs.typescript-scan-heap-memory }} ./../../scripts/analysis/analyze.sh ${{ env.domainAnalysisArgument }}${{ env.excludeDomainArgument }}${{ inputs.analysis-arguments }}
     
+      - name: (Code Analysis Results) Optimize SVG files
+        if: success() && !contains(inputs.analysis-arguments, '--explore')
+        run: |
+          svg_count=$(find ./temp/${{ inputs.analysis-name }}/reports -name "*.svg" -type f 2>/dev/null | wc -l | tr -d ' ')
+          if [ "${svg_count}" -gt 0 ]; then
+            echo "Optimizing ${svg_count} SVG file(s)..."
+            npm install svgo@4 --silent --no-progress --loglevel=error > /dev/null
+            # Decode numeric entities (except XML special chars: < > & " ') to avoid SAX parser entity count limits
+            find ./temp/${{ inputs.analysis-name }}/reports -name "*.svg" -type f -exec perl -pi -e 's/&#(?!38;|34;|39;|60;|62;)(\d+);/chr($1)/ge;' {} \;
+            # Minify SVG files in directory
+            npx --yes svgo@4 --folder ./temp/${{ inputs.analysis-name }}/reports --recursive --quiet
+          else
+            echo "No SVG files found, skipping optimization."
+          fi
+
       - name: Set artifact name for uploaded analysis results
         id: set-analysis-results-artifact-name
         run: echo "uploaded-analysis-results-artifact-name=code-analysis-results-${{ env.ENVIRONMENT_INFO }}" >> $GITHUB_OUTPUT
 
       # Upload successful analysis-results as the main output artifact
-      - name: (Code Analysis Results) Archive successful analysis-results
+      - name: (Code Analysis Results) Archive successful analysis results
         if: success() && !contains(inputs.analysis-arguments, '--explore')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -363,7 +387,7 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
       # Upload logs if analysis results had been skipped ("--explore" analysis option)
-      - name: (Code Analysis Results) Archive successful analysis-results
+      - name: (Code Analysis Results) Archive successful analysis runtime logs
         if: success() && contains(inputs.analysis-arguments, '--explore')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:

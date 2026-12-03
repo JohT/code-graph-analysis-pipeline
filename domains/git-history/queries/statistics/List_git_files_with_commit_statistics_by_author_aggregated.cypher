@@ -25,4 +25,5 @@ RETURN git_repository.name + '/' + git_file.fileName                    AS fileP
       ,duration.inDays(firstChangeDateApprox, date()).days              AS daysSinceLastCreation
       ,duration.inDays(lastChangeDateApprox,  date()).days              AS daysSinceLastModification
       ,''                                                               AS maxCommitSha
- ORDER BY filePath ASCENDING, commitCount DESCENDING
+ ORDER BY commitCount DESCENDING, filePath ASCENDING
+ LIMIT 1000
