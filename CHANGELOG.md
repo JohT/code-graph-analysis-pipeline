@@ -2,6 +2,12 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.2 - Bug fix for public workflow ref detection
+
+### 🐛 Bug Fixes
+
+* **Fix automatic ref detection in public workflow** - The public workflow (`public-analyze-code-graph.yml`) now correctly detects and uses the pipeline ref from the calling workflow context. Previous implementation used an incorrect GitHub context variable that prevented proper ref resolution. Now uses `job.workflow_repository` and `job.workflow_sha` for reliable automatic ref derivation. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/710
+
 ## v6.0.1 - Quality improvements and SVG optimization
 
 ### 🚀 Improvements
