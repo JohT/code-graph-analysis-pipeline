@@ -9,7 +9,7 @@
 # Supports multiple index files: node symbols are deduplicated; edge reference counts are summed.
 # Writes scip_symbol_nodes.csv, scip_symbol_edges.csv, scip_external_symbol_nodes.csv,
 # and scip_projects.csv to IMPORT_DIRECTORY.
-# Requires jq.
+# Requires jq and miller (mlr).
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exit on errors within piped commands)
 set -o errexit -o pipefail -o nounset
@@ -24,6 +24,29 @@ IMPORT_DIRECTORY=${IMPORT_DIRECTORY:-"./import"}
 # This way non-standard tools like readlink aren't needed.
 CONVERT_SCIP_CROSS_FILE_SCRIPT_DIR=${CONVERT_SCIP_CROSS_FILE_SCRIPT_DIR:-$( CDPATH=. cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P )}
 echo "convertScipIndexToCsvForNeo4jCrossFileImport: CONVERT_SCIP_CROSS_FILE_SCRIPT_DIR=${CONVERT_SCIP_CROSS_FILE_SCRIPT_DIR}"
+
+# Detect miller binary (auto-install if needed)
+MILLER_BIN="${MILLER_BIN:-}"
+TOOLS_DIR=${TOOLS_DIR:-"./tools"}
+if [ -z "${MILLER_BIN}" ]; then
+    # Try to find miller in tools directory or system PATH
+    if [ -f "${TOOLS_DIR}/miller/mlr" ]; then
+        MILLER_BIN="${TOOLS_DIR}/miller/mlr"
+    elif command -v mlr >/dev/null 2>&1; then
+        MILLER_BIN="mlr"
+    else
+        # Auto-install miller from local installMiller.sh
+        echo "convertScipIndexToCsvForNeo4jCrossFileImport: Miller not found. Installing..."
+        bash "${CONVERT_SCIP_CROSS_FILE_SCRIPT_DIR}/installMiller.sh" || {
+            echo "convertScipIndexToCsvForNeo4jCrossFileImport: Error: Could not install miller" >&2
+            exit 1
+        }
+        MILLER_BIN="${TOOLS_DIR}/miller/mlr"
+    fi
+fi
+
+readonly MILLER_BIN
+export MILLER_BIN
 
 # ---------------------------------------------------------------------------
 # jq function library
@@ -489,6 +512,8 @@ function extract_internal_symbol_nodes() {
             # Emitted for documents that have no cross-file symbol definitions but do
             # reference cross-file or external symbols. Excludes documents whose only
             # references are self-references (same-file, non-cross-file symbols).
+            # CRITICAL: __file__ nodes MUST be emitted whenever they appear in edges,
+            # or Neo4j admin import will fail with "referring to missing node" errors.
             +
             [
                 .documents[] |
@@ -522,6 +547,7 @@ function extract_internal_symbol_nodes() {
 
                 select($has_outgoing_ref != null) |
 
+                # Try to find tokens: either from an internal symbol in the file, or from directory mapping
                 ([.occurrences[] |
                   select(is_valid_scip_symbol(.symbol)) |
                   .symbol as $s |
@@ -532,10 +558,12 @@ function extract_internal_symbol_nodes() {
 
                 ($index[0].directory_to_package_tokens[($file | split("/") | .[:-1] | join("/"))]) as $dir_pkg_tokens |
 
-                select($first_internal_symbol != null or $dir_pkg_tokens != null) |
+                # Fallback: if no internal symbol and no directory mapping, synthesize from first cross-file ref
+                ($has_outgoing_ref | split(" ")) as $ref_tokens |
 
                 (if $first_internal_symbol != null then ($first_internal_symbol | split(" "))
-                 else $dir_pkg_tokens
+                 elif $dir_pkg_tokens != null then $dir_pkg_tokens
+                 else $ref_tokens
                  end) as $tokens |
                 $tokens[1] as $manager |
                 $tokens[2] as $pkg_id  |
@@ -675,33 +703,23 @@ function extract_symbol_edges() {
         # references to cross-file or external symbols (not just self-references).
         (($cross_file_defs | length) == 0) as $no_cross_file_defs |
 
+        # Check if this document qualifies for a __file__ fallback node.
+        # Required only when there are cross-file/external references but no owning definitions.
+        # Simplified: check if there are ANY cross-file or external references.
         (
-            $no_cross_file_defs and
-            (
-                [.occurrences[] |
-                 select((.symbol_roles // 0) % 2 == 0) |
-                 select(is_valid_scip_symbol(.symbol)) |
-                 .symbol as $sym |
-                 ($sym | split(" ") | .[2]) as $p |
-                 select(
-                     ($is_cross_file[$sym] == true) or
-                     (($internal_pkg_ids | index($p)) == null and $p != ".")
-                 ) |
-                 $sym
-                ] | first) != null
-            and
-            (
-                ([.occurrences[] |
-                  select(is_valid_scip_symbol(.symbol)) |
-                  .symbol as $s |
-                  ($s | split(" ") | .[2]) as $p |
-                  select(($internal_pkg_ids | index($p)) != null) |
-                  $s
-                 ] | first) != null
-                or
-                $index[0].directory_to_package_tokens[($source_file | split("/") | .[:-1] | join("/"))] != null
-            )
-        ) as $has_file_fallback |
+            ([.occurrences[] |
+              select((.symbol_roles // 0) % 2 == 0) |
+              select(is_valid_scip_symbol(.symbol)) |
+              .symbol as $sym |
+              ($sym | split(" ") | .[2]) as $p |
+              select(
+                  ($is_cross_file[$sym] == true) or
+                  ($makes_cross_file_call[$sym] == true) or
+                  (($internal_pkg_ids | index($p)) == null and $p != ".")
+              ) |
+              1
+             ] | first) != null
+        ) as $has_cross_file_refs |
 
         # For each reference occurrence, determine source and emit edge info.
         [.occurrences[] |
@@ -735,8 +753,12 @@ function extract_symbol_edges() {
              ([$cross_file_defs[] | select(.line <= $occ_line)] | sort_by(.line) | reverse | first)
          ) as $owning_def |
 
+         # Attribution logic:
+         # 1. Prefer nested definition (innermost scope)
+         # 2. Fall back to any preceding definition in the same file
+         # 3. If no definition in file and document has cross-file refs, use __file__ fallback
          (if $owning_def != null then $owning_def.symbol
-          elif $has_file_fallback then ("__file__ " + $source_file)
+          elif $has_cross_file_refs then ("__file__ " + $source_file)
           else null
           end) as $source_symbol |
 
@@ -941,34 +963,30 @@ function merge_symbol_edge_csvs() {
     done < <(find "${tmp_dir}" -maxdepth 1 -name "*_edges.csv" | sort)
 
     {
-        echo '"from","to","edgeType","referenceCount"'
+        # Miller requires headers on stdin, so we include one at the beginning
         if [ ${#edge_files[@]} -gt 0 ]; then
-            cat "${edge_files[@]}" | awk -F',' '
-                {
-                    from      = $1
-                    to        = $2
-                    edgeType  = $3
-                    count     = $4
-                    gsub(/"/, "", count)
-                    key = from SUBSEP to SUBSEP edgeType
-                    counts[key] += count
-                    if (!(key in froms)) {
-                        froms[key]      = from
-                        tos[key]        = to
-                        edgeTypes[key]  = edgeType
-                        order[NR]       = key
-                    }
-                }
-                END {
-                    for (i = 1; i <= NR; i++) {
-                        k = order[i]
-                        if (k in froms) {
-                            print froms[k] "," tos[k] "," edgeTypes[k] "," counts[k]
-                            delete froms[k]
-                        }
-                    }
-                }
-            '
+            # Merge and deduplicate edge CSVs using miller for RFC 4180 compliance.
+            # Miller's stats1 verb correctly handles quoted fields with embedded commas.
+            # Pipeline:
+            # 1. Output canonical header
+            # 2. Concatenate all edge files (note: edge files have no headers)
+            # 3. Use miller stats1 to group by (from, to, edgeType) and sum count
+            # 4. Rename count_sum back to referenceCount
+            # 5. Sort by from, to, edgeType
+            
+            {
+                echo 'from,to,edgeType,count'
+                for f in "${edge_files[@]}"; do cat "$f"; done
+            } | \
+            "${MILLER_BIN}" --csv --rs lf --fs ',' --quote-all \
+                stats1 -a sum -f count -g from,to,edgeType | \
+            "${MILLER_BIN}" --csv --rs lf --fs ',' --quote-all \
+                rename 'count_sum,referenceCount' | \
+            "${MILLER_BIN}" --csv --rs lf --fs ',' --quote-all \
+                sort -f from,to,edgeType
+        else
+            # No edge files - just output RFC 4180 compliant header with quoted fields
+            echo '"from","to","edgeType","referenceCount"'
         fi
     } > "${output_file}"
 }

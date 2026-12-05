@@ -193,6 +193,7 @@ The [Code Structure Analysis Pipeline](./.github/workflows/internal-java-code-an
 - Setup [Neo4j](https://neo4j.com) Graph Database ([analysis.sh](./scripts/analysis/analyze.sh))
 - Setup [jQAssistant](https://jqassistant.github.io/jqassistant/current) for Java and [Typescript](https://github.com/jqassistant-plugin/jqassistant-typescript-plugin) analysis ([analysis.sh](./scripts/analysis/analyze.sh))
 - Pre-built [SCIP](https://scip-code.org) (Semantic Code Intelligence Protocol) index files (`.scip.json`) are imported for multi-language analysis. The pipeline does not install or run SCIP indexers itself. See [SCIP.md](./SCIP.md) for how to generate index files for your language.
+- [Miller (mlr)](https://github.com/johnkerl/miller) — Optional for SCIP index import, automatically downloaded if needed. Enables RFC 4180 CSV processing for symbols with generic type parameters containing spaces (e.g., Rust `Result<T, D>`).
 - [scip-java](https://github.com/sourcegraph/scip-java) — used only in an internal Java smoke test and demo ([internal-scip-index-code-example.yml](./.github/workflows/internal-scip-index-code-example.yml)). Not installed for general analysis.
 - Start [Neo4j](https://neo4j.com) Graph Database ([analysis.sh](./scripts/analysis/analyze.sh))
 - Generate CSV Reports [scripts/reports](./scripts/reports) using the command line JSON parser [jq](https://jqlang.github.io/jq)

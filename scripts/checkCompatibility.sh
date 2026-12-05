@@ -188,10 +188,11 @@ checkOptionalCommand "npm" "Node.js package manager (https://docs.npmjs.com/) fo
 checkOptionalCommand "dot" "Graph visualization tool from GraphViz (https://graphviz.org/) for visualizing query results as graphs"
 
 # Check dependencies for SCIP semantic index import
-icon=$(oneOf "scip")
+icon=$(allOf "scip" "mlr")
 echo ""
 echo "${icon} SCIP semantic index import dependencies (for ./analyze.sh --domain scip-index-import):"
 checkOptionalCommand "scip" "SCIP CLI tool (https://github.com/scip-code/scip/releases) for converting SCIP indices"
+checkOptionalCommand "mlr" "Miller (https://github.com/johnkerl/miller) for CSV processing with complex filtering — install via installMiller.sh in scip-index-import domain"
 
 echo "--------------------------------"
 echo ""

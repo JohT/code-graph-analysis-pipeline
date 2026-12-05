@@ -107,6 +107,13 @@ function try_admin_import() {
     # will clean existing data via Cypher (Cleanup_All_SCIP_Nodes.cypher) before re-importing.
     # We do not pre-delete database files here as that would manipulate Neo4j's internal state.
 
+    # Ensure miller is installed (required for CSV processing with quoted fields)
+    echo "importScipIndexDataWithAdminImport: $(date +'%Y-%m-%dT%H:%M:%S%z') Ensuring miller is installed..."
+    if ! TOOLS_DIR="${TOOLS_DIRECTORY}" bash "${SCIP_ADMIN_IMPORT_SCRIPT_DIR}/installMiller.sh"; then
+        echo "importScipIndexDataWithAdminImport: Failed to install miller. Falling back to LOAD CSV." >&2
+        return 0
+    fi
+
     # Convert SCIP index files to neo4j-admin import CSVs
     echo "importScipIndexDataWithAdminImport: $(date +'%Y-%m-%dT%H:%M:%S%z') Converting SCIP index files to admin import CSV..."
     if [ "${SCIP_IMPORT_MODE}" = "cross-file" ]; then

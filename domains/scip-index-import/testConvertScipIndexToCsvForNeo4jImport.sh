@@ -358,7 +358,7 @@ function run_script_with_env() {
     local import_dir="${2}"
     shift 2
     set +e
-    output=$(INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${SCRIPT}" 2>&1)
+    output=$(TOOLS_DIR="${tmp_tools_dir}" INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${SCRIPT}" 2>&1)
     exit_code=$?
     set -e
 }
@@ -369,6 +369,8 @@ function run_script_with_env() {
 
 echo "Test: missing INDICES_DIRECTORY"
 tmp_test_dir=$(mktemp -d)
+tmp_tools_dir="${tmp_test_dir}/tools"
+mkdir -p "${tmp_tools_dir}"
 trap 'rm -rf "${tmp_test_dir}"' EXIT
 
 run_script_with_env "${tmp_test_dir}/nonexistent" "${tmp_test_dir}/import"

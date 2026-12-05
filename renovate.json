@@ -274,6 +274,19 @@
       "extractVersionTemplate": "^v?(?<version>.*)$"
     },
     {
+      "description": "Update MILLER_VERSION constant in shell scripts",
+      "customType": "regex",
+      "fileMatch": [
+        "^domains/scip-index-import/[^/]*\\.sh$"
+      ],
+      "matchStrings": [
+        "MILLER_VERSION:-\\\"?(?<currentValue>.*?)\\\""
+      ],
+      "depNameTemplate": "johnkerl/miller",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    },
+    {
       "description": "Update npx command package versions",
       "customType": "regex",
       "fileMatch": [

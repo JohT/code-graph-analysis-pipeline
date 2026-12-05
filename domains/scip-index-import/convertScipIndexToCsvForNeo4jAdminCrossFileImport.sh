@@ -3,11 +3,11 @@
 # Converts SCIP JSON index files (*.scip.json) to neo4j-admin import CSVs in IMPORT_DIRECTORY.
 # Thin wrapper around convertScipIndexToCsvForNeo4jCrossFileImport.sh:
 # 1. Calls that script to produce canonical CSVs (scip_symbol_nodes.csv, etc.).
-# 2. Transforms column headers and adds :LABEL/:TYPE columns via awk for neo4j-admin import format.
+# 2. Transforms column headers and adds :LABEL/:TYPE columns via awk/miller for neo4j-admin import format.
 # Produces: scip_symbol_nodes_admin.csv, scip_external_symbol_nodes_admin.csv,
 #           scip_symbol_edges_admin.csv, scip_projects_admin.csv,
 #           scip_symbol_project_links_admin.csv.
-# Requires convertScipIndexToCsvForNeo4jCrossFileImport.sh, jq.
+# Requires convertScipIndexToCsvForNeo4jCrossFileImport.sh, jq, miller.
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exit on errors within piped commands)
 set -o errexit -o pipefail -o nounset
@@ -24,6 +24,22 @@ CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR=${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR=${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}"
 
 readonly CROSS_FILE_SCRIPT="${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}/convertScipIndexToCsvForNeo4jCrossFileImport.sh"
+
+# Detect miller binary
+MILLER_BIN="${MILLER_BIN:-}"
+TOOLS_DIR=${TOOLS_DIR:-"./tools"}
+if [ -z "${MILLER_BIN}" ]; then
+    if [ -f "${TOOLS_DIR}/miller/mlr" ]; then
+        MILLER_BIN="${TOOLS_DIR}/miller/mlr"
+    elif command -v mlr >/dev/null 2>&1; then
+        MILLER_BIN="mlr"
+    else
+        echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: miller (mlr) not found. Install via: bash ${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}/installMiller.sh" >&2
+        exit 1
+    fi
+fi
+readonly MILLER_BIN
+export MILLER_BIN
 
 function validate_prerequisites() {
     if [ ! -f "${CROSS_FILE_SCRIPT}" ]; then
@@ -198,19 +214,38 @@ function transform_edges_to_admin() {
     local input_file="${1}"
     local output_file="${2}"
 
-    awk -F',' 'BEGIN { OFS="," }
+    # Transform canonical edges CSV to neo4j-admin import format using awk.
+    # Miller cannot handle field names with colons (e.g., :START_ID) in DSL expressions.
+    # Use awk instead to safely handle RFC 4180 CSV parsing.
+    # Handles both empty and non-empty input files.
+
+    awk -F',' 'BEGIN { OFS=","; header_printed=0 }
     NR == 1 {
-        # from,to,edgeType,referenceCount
-        # -> :START_ID(ScipNode),:END_ID(ScipNode),:TYPE,referenceCount:int,edgeType:string
-        print "\":START_ID(ScipNode)\",\":END_ID(ScipNode)\",\":TYPE\",\"referenceCount:int\",\"edgeType:string\""
+        # Rename headers
+        # Input:  from,to,edgeType,referenceCount
+        # Output: :START_ID(ScipNode),:END_ID(ScipNode),:TYPE,referenceCount:int,edgeType:string
+        
+        for (i = 1; i <= NF; i++) {
+            col = $i
+            gsub(/^"/, "", col)
+            gsub(/"$/, "", col)
+            if      (col == "from")            $i = "\":START_ID(ScipNode)\""
+            else if (col == "to")              $i = "\":END_ID(ScipNode)\""
+            else if (col == "referenceCount")  $i = "\"referenceCount:int\""
+            else if (col == "edgeType")        $i = "\"edgeType:string\""
+        }
+        print $0 ",\":TYPE\""
+        header_printed=1
         next
     }
     {
-        from            = $1
-        to              = $2
-        edgeType        = $3
-        referenceCount  = $4
-        print from "," to ",\"DEPENDS_ON\"," referenceCount "," edgeType
+        print $0 ",\"DEPENDS_ON\""
+    }
+    END {
+        # Ensure header is printed even if input file is empty
+        if (!header_printed) {
+            print "\":START_ID(ScipNode)\",\":END_ID(ScipNode)\",\":TYPE\",\"referenceCount:int\",\"edgeType:string\""
+        }
     }' "${input_file}" > "${output_file}"
 }
 
@@ -299,14 +334,35 @@ validate_prerequisites
 
 # Step 1: produce canonical LOAD CSV format files
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Running cross-file extraction..."
-INDICES_DIRECTORY="${INDICES_DIRECTORY}" IMPORT_DIRECTORY="${IMPORT_DIRECTORY}" \
-    bash "${CROSS_FILE_SCRIPT}"
+if ! TOOLS_DIR="${TOOLS_DIR}" INDICES_DIRECTORY="${INDICES_DIRECTORY}" IMPORT_DIRECTORY="${IMPORT_DIRECTORY}" \
+    bash "${CROSS_FILE_SCRIPT}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Cross-file extraction failed" >&2
+    exit 1
+fi
 
 # Step 2: transform to neo4j-admin import format
 readonly SYMBOL_NODES_CSV="${IMPORT_DIRECTORY}/scip_symbol_nodes.csv"
 readonly EXTERNAL_NODES_CSV="${IMPORT_DIRECTORY}/scip_external_symbol_nodes.csv"
 readonly EDGES_CSV="${IMPORT_DIRECTORY}/scip_symbol_edges.csv"
 readonly PROJECTS_CSV="${IMPORT_DIRECTORY}/scip_projects.csv"
+
+# Validate input files exist
+if [ ! -f "${SYMBOL_NODES_CSV}" ]; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Input file not found: ${SYMBOL_NODES_CSV}" >&2
+    exit 1
+fi
+if [ ! -f "${EXTERNAL_NODES_CSV}" ]; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Input file not found: ${EXTERNAL_NODES_CSV}" >&2
+    exit 1
+fi
+if [ ! -f "${EDGES_CSV}" ]; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Input file not found: ${EDGES_CSV}" >&2
+    exit 1
+fi
+if [ ! -f "${PROJECTS_CSV}" ]; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Input file not found: ${PROJECTS_CSV}" >&2
+    exit 1
+fi
 
 readonly SYMBOL_NODES_ADMIN="${IMPORT_DIRECTORY}/scip_symbol_nodes_admin.csv"
 readonly EXTERNAL_NODES_ADMIN="${IMPORT_DIRECTORY}/scip_external_symbol_nodes_admin.csv"
@@ -315,19 +371,34 @@ readonly PROJECTS_ADMIN="${IMPORT_DIRECTORY}/scip_projects_admin.csv"
 readonly LINKS_ADMIN="${IMPORT_DIRECTORY}/scip_symbol_project_links_admin.csv"
 
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Transforming internal symbol nodes -> '${SYMBOL_NODES_ADMIN}'..."
-transform_symbol_nodes_to_admin "${SYMBOL_NODES_CSV}" "${SYMBOL_NODES_ADMIN}"
+if ! transform_symbol_nodes_to_admin "${SYMBOL_NODES_CSV}" "${SYMBOL_NODES_ADMIN}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Transformation of internal symbol nodes failed" >&2
+    exit 1
+fi
 
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Transforming external symbol nodes -> '${EXTERNAL_NODES_ADMIN}'..."
-transform_external_symbol_nodes_to_admin "${EXTERNAL_NODES_CSV}" "${EXTERNAL_NODES_ADMIN}"
+if ! transform_external_symbol_nodes_to_admin "${EXTERNAL_NODES_CSV}" "${EXTERNAL_NODES_ADMIN}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Transformation of external symbol nodes failed" >&2
+    exit 1
+fi
 
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Transforming edges -> '${EDGES_ADMIN}'..."
-transform_edges_to_admin "${EDGES_CSV}" "${EDGES_ADMIN}"
+if ! transform_edges_to_admin "${EDGES_CSV}" "${EDGES_ADMIN}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Transformation of edges failed" >&2
+    exit 1
+fi
 
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Transforming projects -> '${PROJECTS_ADMIN}'..."
-transform_projects_to_admin "${PROJECTS_CSV}" "${PROJECTS_ADMIN}"
+if ! transform_projects_to_admin "${PROJECTS_CSV}" "${PROJECTS_ADMIN}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Transformation of projects failed" >&2
+    exit 1
+fi
 
 echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Producing project links -> '${LINKS_ADMIN}'..."
-produce_project_links_admin "${SYMBOL_NODES_CSV}" "${LINKS_ADMIN}"
+if ! produce_project_links_admin "${SYMBOL_NODES_CSV}" "${LINKS_ADMIN}"; then
+    echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Production of project links failed" >&2
+    exit 1
+fi
 
 symbol_node_count=$(( $(wc -l < "${SYMBOL_NODES_ADMIN}") - 1 ))
 external_node_count=$(( $(wc -l < "${EXTERNAL_NODES_ADMIN}") - 1 ))
