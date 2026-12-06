@@ -2,6 +2,17 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.3 - Fix SCIP index import for Rust
+
+### 🐛 Bug Fixes
+
+* **Fix SCIP index import for Rust and generic type symbols** - SCIP CSV parsing now uses Miller for proper RFC 4180 CSV handling. Fixes import failures for projects with generic type parameters containing spaces in symbol names (e.g., `Result<T, E>`). Applies to Rust, C++, and other languages with complex generic types. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/711
+* **Improve error message on missing dependencies** - Clearer error reporting when required dependencies are not installed. by @JohT
+
+### 🔧 Other Changes
+
+* Added Miller CSV processing installation and verification support
+
 ## v6.0.2 - Bug fix for public workflow ref detection
 
 ### 🐛 Bug Fixes
