@@ -47,6 +47,31 @@ scip print --json index.scip > my-project.scip.json
 
 Required tools for conversion (outside pipeline): `jq` (included in `convertScipIndexToCsvForNeo4jImport.sh`), `scip` CLI.
 
+### Installing Miller (for fast neo4j-admin import)
+
+[Miller (mlr)](https://github.com/johnkerl/miller) is an optional but recommended tool for fast CSV processing during the neo4j-admin import path.
+If miller is not globally available, `importScipIndexDataWithAdminImport.sh` will automatically download and install it to `./tools/miller/`.
+
+**Why miller?** Miller correctly parses RFC 4180 CSV format with quoted fields containing embedded commas and spaces. Without it,
+symbols with generic type parameters (e.g., `Result<T, D>` in Rust) create malformed CSV that fails neo4j-admin import.
+
+To manually install miller beforehand:
+
+```shell
+# From repository root or analysis workspace:
+bash domains/scip-index-import/installMiller.sh
+
+# Or set custom install directory:
+TOOLS_DIR=/opt bash domains/scip-index-import/installMiller.sh
+```
+
+**Features:**
+
+- Detects and downloads for your platform (macOS, Linux, Windows via Git Bash/WSL)
+- Checks if `mlr` is already available globally before downloading
+- Installs to `./tools/miller/` by default
+- Automatically invoked by admin import scripts if needed
+
 ### Installing the scip CLI
 
 The `scip` CLI is required to convert binary `.scip` files to JSON format. Use the `installScipCli.sh` script in `examples/`:
@@ -60,6 +85,7 @@ domains/scip-index-import/examples/installScipCli.sh --bin-dir /path/to/bin
 ```
 
 **Features:**
+
 - Detects and installs for your platform (macOS, Linux, Windows via Git Bash/WSL)
 - Checks if `scip` is already available globally before downloading
 - Installs to analysis workspace `./tools/scip-cli/` by default

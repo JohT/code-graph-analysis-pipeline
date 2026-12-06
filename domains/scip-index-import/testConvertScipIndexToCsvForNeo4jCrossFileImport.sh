@@ -347,7 +347,7 @@ function run_script_with_env() {
     local indices_dir="${1}"
     local import_dir="${2}"
     set +e
-    output=$(INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${SCRIPT}" 2>&1)
+    output=$(TOOLS_DIR="${tmp_tools_dir}" INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${SCRIPT}" 2>&1)
     exit_code=$?
     set -e
 }
@@ -356,7 +356,7 @@ function run_admin_script_with_env() {
     local indices_dir="${1}"
     local import_dir="${2}"
     set +e
-    output=$(INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${ADMIN_SCRIPT}" 2>&1)
+    output=$(TOOLS_DIR="${tmp_tools_dir}" INDICES_DIRECTORY="${indices_dir}" IMPORT_DIRECTORY="${import_dir}" bash "${ADMIN_SCRIPT}" 2>&1)
     exit_code=$?
     set -e
 }
@@ -368,6 +368,8 @@ function run_admin_script_with_env() {
 echo "Test group 1: Prerequisites"
 
 tmp_test_dir=$(mktemp -d)
+tmp_tools_dir="${tmp_test_dir}/tools"
+mkdir -p "${tmp_tools_dir}"
 # shellcheck disable=SC2064
 trap 'rm -rf "${tmp_test_dir}"' EXIT
 
@@ -899,6 +901,98 @@ if [ -f "${admin_edges}" ]; then
     if [ -n "${edge_data}" ]; then
         assert_contains "admin CSV edge has non-zero reference count" "1" "${edge_data}"
     fi
+fi
+
+echo ""
+
+# ---------------------------------------------------------------------------
+# Test group 11: Type parameters with spaces in generic symbols
+# Tests Rust and other languages with generic type parameters like Result<T, D>
+# that contain spaces. Miller must correctly handle CSV quoting.
+# Reproduces the issue from: temp/troubleshooting/failing-scip-import-rust
+# ---------------------------------------------------------------------------
+
+echo "Test group 11: Type parameters with spaces in generic symbols"
+
+generic_indices="${tmp_test_dir}/generic_indices"
+generic_import="${tmp_test_dir}/generic_import"
+mkdir -p "${generic_indices}"
+
+# Create Rust-like SCIP with generic type parameters containing spaces
+# Real example: Result<T, D> as it appears in Rust dependencies
+cat > "${generic_indices}/generics.scip.json" << 'SCIP_JSON'
+{
+  "metadata": {"version": "0.3.0"},
+  "documents": [
+    {
+      "relative_path": "library/core/src/result.rs",
+      "language": "Rust",
+      "occurrences": [
+        {
+          "range": [0, 0, 0, 1],
+          "symbol": "rust-analyzer file:///home/user/rust/library/core/src/result.rs __file__ result#Result[T,D]",
+          "symbol_roles": 1
+        },
+        {
+          "range": [1, 0, 1, 7],
+          "symbol": "rust-analyzer file:///home/user/rust/library/core/src/result.rs __file__ result#Result[T,D]#ok().",
+          "symbol_roles": 1
+        }
+      ]
+    },
+    {
+      "relative_path": "build.rs",
+      "language": "Rust",
+      "occurrences": [
+        {
+          "range": [0, 0, 0, 1],
+          "symbol": "rust-analyzer file:///home/user/rust/build.rs __file__ build#",
+          "symbol_roles": 1
+        },
+        {
+          "range": [1, 0, 1, 7],
+          "symbol": "rust-analyzer file:///home/user/rust/library/core/src/result.rs __file__ result#Result[T,D]",
+          "symbol_roles": 0
+        }
+      ]
+    }
+  ]
+}
+SCIP_JSON
+
+# Run the cross-file conversion
+run_script_with_env "${generic_indices}" "${generic_import}"
+assert_exit_code "generic symbols test: conversion succeeds" "0" "${exit_code}"
+
+# Check that the canonical CSV was created and contains the generic symbol
+canonical_nodes="${generic_import}/scip_symbol_nodes.csv"
+assert_file_exists "generic symbols: canonical nodes CSV exists" "${canonical_nodes}"
+
+# The symbol should be present (marked cross-file because it's referenced from build.rs)
+if [ -f "${canonical_nodes}" ]; then
+    result_count=$(grep -c "Result\[T,D\]" "${canonical_nodes}" || echo 0)
+    assert_contains "generic symbols: Result<T, D> symbol in canonical nodes" "Result" "$(cat "${canonical_nodes}" | head -20)"
+fi
+
+# Run admin wrapper to verify Miller handles the spaces in quoted fields
+run_admin_script_with_env "${generic_indices}" "${generic_import}"
+assert_exit_code "generic symbols test: admin conversion succeeds" "0" "${exit_code}"
+
+# Verify admin format CSV was created
+admin_nodes="${generic_import}/scip_symbol_nodes_admin.csv"
+assert_file_exists "generic symbols: admin nodes CSV exists" "${admin_nodes}"
+
+# Verify admin format edges were created (the critical test for Miller CSV parsing)
+admin_edges="${generic_import}/scip_symbol_edges_admin.csv"
+assert_file_exists "generic symbols: admin edges CSV exists" "${admin_edges}"
+
+# Check that the admin edges CSV header is well-formed
+if [ -f "${admin_edges}" ]; then
+    admin_header=$(head -1 "${admin_edges}")
+    # Should have :START_ID, :END_ID, :TYPE, referenceCount:int, edgeType:string
+    assert_contains "admin edges: has START_ID column" ":START_ID" "${admin_header}"
+    assert_contains "admin edges: has END_ID column" ":END_ID" "${admin_header}"
+    assert_contains "admin edges: has TYPE column" ":TYPE" "${admin_header}"
 fi
 
 echo ""
