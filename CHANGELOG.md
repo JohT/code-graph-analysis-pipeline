@@ -2,6 +2,12 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.4 - Fix SCIP import for files with cross-file references
+
+### 🐛 Bug Fixes
+
+* **Fix SCIP import: create `__file__` fallback nodes for files with cross-file references** - Files with outgoing references to cross-file or external symbols now correctly generate fallback nodes. The previous logic incorrectly excluded files with any cross-file definitions, causing Neo4j import to fail with 'referring to missing node' errors. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/712
+
 ## v6.0.3 - Fix SCIP index import for Rust
 
 ### 🐛 Bug Fixes
