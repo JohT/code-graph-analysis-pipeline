@@ -339,6 +339,81 @@ function create_second_module_java_scip_json() {
 EOF
 }
 
+# File with symbol definitions but file-level import references that don't match any definition.
+# Tests that __file__ fallback nodes are created even when file has cross-file symbol definitions.
+# Regression test for: https://github.com/JohT/code-graph-analysis-pipeline/issues/...
+# Bug: Python requests project had edges from __file__ src/requests/_types.py but no such node.
+function create_python_file_level_imports_scip_json() {
+    jq -n '{
+        metadata: {
+            version: "0.3.0",
+            tool_info: {
+                name: "scip-python",
+                version: "0.1.0"
+            },
+            project_root: "/test"
+        },
+        documents: [
+            {
+                relative_path: "imports.py",
+                language: "Python",
+                symbols: [
+                    {
+                        symbol: "scip-python python test 123abc `imports`/my_function().",
+                        documentation: ["Function that imports from external modules"],
+                        relationships: [],
+                        enclosing_symbol: ""
+                    },
+                    {
+                        symbol: "scip-python python test 123abc `imports`/my_class#",
+                        documentation: ["Class defined in this file"],
+                        relationships: [],
+                        enclosing_symbol: ""
+                    }
+                ],
+                occurrences: [
+                    {
+                        range: [1, 0, 1, 7],
+                        symbol: "scip-python python test 123abc `imports`/my_function().",
+                        symbol_roles: 1,
+                        override_documentation: []
+                    },
+                    {
+                        range: [1, 10, 1, 17],
+                        symbol: "scip-python python test 123abc `imports`/my_class#",
+                        symbol_roles: 1,
+                        override_documentation: []
+                    },
+                    {
+                        range: [2, 0, 2, 12],
+                        symbol: "scip-python python external-lib 1.0.0 `external_module`/__init__:",
+                        symbol_roles: 0,
+                        override_documentation: []
+                    },
+                    {
+                        range: [3, 0, 3, 15],
+                        symbol: "scip-python python external-lib 1.0.0 `external_module`/ExternalClass#",
+                        symbol_roles: 0,
+                        override_documentation: []
+                    }
+                ]
+            }
+        ],
+        external_symbols: [
+            {
+                symbol: "scip-python python external-lib 1.0.0 `external_module`/__init__:",
+                documentation: ["External module"],
+                relationships: []
+            },
+            {
+                symbol: "scip-python python external-lib 1.0.0 `external_module`/ExternalClass#",
+                documentation: ["External class"],
+                relationships: []
+            }
+        ]
+    }'
+}
+
 # ---------------------------------------------------------------------------
 # Test setup helpers
 # ---------------------------------------------------------------------------
@@ -993,6 +1068,63 @@ if [ -f "${admin_edges}" ]; then
     assert_contains "admin edges: has START_ID column" ":START_ID" "${admin_header}"
     assert_contains "admin edges: has END_ID column" ":END_ID" "${admin_header}"
     assert_contains "admin edges: has TYPE column" ":TYPE" "${admin_header}"
+fi
+
+echo ""
+
+# ---------------------------------------------------------------------------
+# Test group: File-level fallback __file__ nodes
+# Regression test for files with symbols but unattributed cross-file references
+# ---------------------------------------------------------------------------
+
+echo "Test group: File-level fallback nodes"
+
+file_imports_indices="${tmp_test_dir}/file_imports_indices"
+file_imports_import="${tmp_test_dir}/file_imports_import"
+mkdir -p "${file_imports_indices}"
+create_python_file_level_imports_scip_json > "${file_imports_indices}/test.scip.json"
+
+run_script_with_env "${file_imports_indices}" "${file_imports_import}"
+assert_exit_code "file-level imports: conversion succeeds" "0" "${exit_code}"
+assert_file_exists "file-level imports: canonical nodes CSV exists" "${file_imports_import}/scip_symbol_nodes.csv"
+assert_file_exists "file-level imports: canonical edges CSV exists" "${file_imports_import}/scip_symbol_edges.csv"
+
+# Check that __file__ fallback node was created even though file has symbol definitions
+canonical_nodes_fi="${file_imports_import}/scip_symbol_nodes.csv"
+if [ -f "${canonical_nodes_fi}" ]; then
+    assert_contains "file-level imports: __file__ fallback node created" '__file__ imports.py' "$(cat "${canonical_nodes_fi}")"
+fi
+
+# Check that all edge sources have corresponding nodes (no missing node references)
+canonical_edges_fi="${file_imports_import}/scip_symbol_edges.csv"
+if [ -f "${canonical_edges_fi}" ]; then
+    nodes_content=$(cat "${canonical_nodes_fi}")
+    # Skip header row (line 1) and extract unique edge sources (first field)
+    edge_sources=$(tail -n +2 "${canonical_edges_fi}" | cut -d',' -f1 | sort -u || echo "")
+    
+    missing_sources=""
+    if [ -n "${edge_sources}" ]; then
+        while IFS= read -r source_quoted; do
+            # Remove surrounding quotes
+            source="${source_quoted%\"}"
+            source="${source#\"}"
+            if ! echo "${nodes_content}" | grep -q "^\"${source}\""; then
+                missing_sources="${missing_sources}${source}"$'\n'
+            fi
+        done <<< "${edge_sources}"
+    fi
+    
+    if [ -z "${missing_sources}" ]; then
+        edge_count=$(echo "${edge_sources}" | grep -c "^" || echo 0)
+        if [ "${edge_count}" -gt 0 ]; then
+            echo "  PASS: file-level imports: all ${edge_count} edge sources exist in nodes"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        fi
+    else
+        echo "  FAIL: file-level imports: missing edge source nodes" >&2
+        echo "${missing_sources}" | sed 's/^/        /' >&2
+        test_failed
+    fi
 fi
 
 echo ""

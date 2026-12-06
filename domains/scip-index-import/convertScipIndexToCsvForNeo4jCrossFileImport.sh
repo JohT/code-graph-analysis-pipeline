@@ -509,27 +509,16 @@ function extract_internal_symbol_nodes() {
             ]
 
             # Source c: __file__ fallback nodes.
-            # Emitted for documents that have no cross-file symbol definitions but do
-            # reference cross-file or external symbols. Excludes documents whose only
-            # references are self-references (same-file, non-cross-file symbols).
+            # Emitted for documents that reference cross-file or external symbols,
+            # even if the document also defines cross-file symbols. Orphaned edges
+            # (references without an owning definition) need a __file__ node to attach to.
+            # Excludes documents whose only references are self-references (same-file, non-cross-file symbols).
             # CRITICAL: __file__ nodes MUST be emitted whenever they appear in edges,
             # or Neo4j admin import will fail with "referring to missing node" errors.
             +
             [
                 .documents[] |
                 .relative_path as $file |
-
-                # Determine if this document defines any cross-file symbols
-                ([.occurrences[] |
-                  select((.symbol_roles // 0) % 2 == 1) |
-                  select(is_valid_scip_symbol(.symbol)) |
-                  .symbol as $sym |
-                  select($sym_to_file[$sym] == $file) |
-                  select($is_cross_file[$sym] == true or $makes_cross_file_call[$sym] == true) |
-                  $sym
-                 ] | length) as $cross_file_def_count |
-
-                select($cross_file_def_count == 0) |
 
                 # Check whether this document has any outgoing references to cross-file
                 # or external symbols (not just self-references to same-file symbols).
