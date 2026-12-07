@@ -1,6 +1,6 @@
 # Code Graph Analysis Pipeline
 
-<img src="./images/nano-banana GraphPipeline-1c.png" align="left" hspace="15" width="180">
+<img alt="Graph->Pipeline->Insights Logo (AI generated)" src="images/nano-banana-2-light-graph-pipeline-logo-flat.svg" align="left" hspace="15" width="180">
 
 This repository provides an automated code graph analysis pipeline built on [jQAssistant](https://jqassistant.github.io/jqassistant/current) and [Neo4j](https://neo4j.com). It supports Java and experimental TypeScript analysis, capturing both the structure and evolution of your code base.
 
