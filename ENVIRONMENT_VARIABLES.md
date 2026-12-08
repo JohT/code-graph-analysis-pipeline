@@ -61,7 +61,7 @@ SCIP_VERSION | 0.10.0 |
 BIN_DIR | ${TOOLS_DIRECTORY}/scip-cli | 
 SCIP_JAVA_VERSION | 0.14.2 | 
 SCIP_IMPORT_MODE | cross-file | 
-MILLER_VERSION | 6.23.1 | Miller release version for RFC 4180 CSV processing
+MILLER_VERSION | 6.24.0 | Miller release version for RFC 4180 CSV processing
 ARTIFACTS_DIRECTORY | artifacts | 
 PREPARE_CONDA_ENVIRONMENT | true | Wether to prepare a Python environment with Conda if needed (default, "true") or use an already prepared Conda environment ("false")
 PYTHON_PACKAGE_MANAGER | uv | Python package manager to use. Options: "uv" (default), "conda". Use "conda" to activate the Conda environment.
