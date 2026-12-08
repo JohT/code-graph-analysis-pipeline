@@ -2,7 +2,7 @@
 
 # Installs miller (mlr) command-line tool for RFC 4180 CSV/JSON/TSV processing. Downloads pre-built binary from GitHub releases into TOOLS_DIR/miller.
 
-MILLER_VERSION=${MILLER_VERSION:-"6.23.1"} # Miller release version for RFC 4180 CSV processing
+MILLER_VERSION=${MILLER_VERSION:-"6.24.0"} # Miller release version for RFC 4180 CSV processing
 TOOLS_DIR=${TOOLS_DIR:-"./tools"} # Parent directory for miller installation
 
 set -o errexit -o pipefail -o nounset
