@@ -146,6 +146,14 @@ else
 fi
 echo ""
 
+# Step 3.5: Enrich Relate database with structural relationships
+echo "analyzeWithRelateExperimental: Step 3.5 — Enriching SCIP data in Relate..."
+RELATE_TOOLS_DIR="${TOOLS_DIRECTORY}" \
+DATA_DIRECTORY="${DATA_DIRECTORY}" \
+RELATE_VERSION="${RELATE_VERSION}" \
+    bash "${REPOSITORY_ROOT}/domains/relate-scip-import/enrichScipDataInRelate.sh"
+echo ""
+
 # Step 4: Start Relate server
 echo "analyzeWithRelateExperimental: Step 4 — Starting Relate server..."
 TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" \

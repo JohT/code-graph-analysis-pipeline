@@ -43,8 +43,9 @@ The script will:
 2. Install Relate if needed
 3. Convert SCIP indices to CSV
 4. Import CSV into Relate
-5. Start HTTP and Bolt servers
-6. Display connection credentials
+5. **Enrich the database** with structural nodes and relationships (Files, Modules, Artifacts)
+6. Start HTTP and Bolt servers
+7. Display connection credentials
 
 **Idempotent**: Running the script multiple times is fast—it skips conversion and import if the files/database already exist. Second runs typically complete in <0.2 seconds.
 
@@ -65,15 +66,18 @@ INDICES_DIRECTORY=indices IMPORT_DIRECTORY=import \
 # Step 3: Import CSV into Relate (creates data/relate-scip.db)
 ../../domains/relate-scip-import/importScipIndexToRelate.sh
 
-# Step 4: Query or explore via CLI
+# Step 4: Enrich the database with structural nodes and relationships
+../../domains/relate-scip-import/enrichScipDataInRelate.sh
+
+# Step 5: Query or explore via CLI
 ./tools/relate-1.6.0/relate --database data/relate-scip.db \
   "MATCH (n) RETURN count(n) AS nodes"
 
-# Step 5 (optional): Start HTTP and Bolt servers in background
+# Step 6 (optional): Start HTTP and Bolt servers in background
 ./startRelate.sh
 # Then open http://127.0.0.1:7687 (HTTP) or use bolt://127.0.0.1:7688 (Bolt clients)
 
-# Step 6 (optional): Stop the server
+# Step 7 (optional): Stop the server
 ./stopRelate.sh
 ```
 
