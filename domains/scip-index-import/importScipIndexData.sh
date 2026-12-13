@@ -36,11 +36,12 @@ STRUCTURE_QUERIES_DIR="${QUERIES_DIR}/structure"
 # Dependency enrichment queries in the shared cypher directory
 DEPENDENCY_ENRICHMENT_CYPHER_DIR="${SCRIPTS_DIR}/../cypher/Dependency_Enrichment"
 
+# Directory for Neo4j CSV import files (defaults to ./import in working directory)
+IMPORT_DIRECTORY=${IMPORT_DIRECTORY:-"./import"} # Directory for Neo4j CSV import files (defaults to ./import in analysis workspace)
+INDICES_DIRECTORY=${INDICES_DIRECTORY:-"./indices"} # Directory containing SCIP index files (.scip.json) (defaults to ./indices in analysis workspace)
+
 # Change detection for SCIP indices (stored in indices directory alongside source files)
 SCIP_INDEX_CHANGE_DETECTION_HASH_FILE="${INDICES_DIRECTORY}/scipIndexChangeDetection.sha"
-
-# Directory for Neo4j CSV import files (defaults to ./import in working directory)
-IMPORT_DIRECTORY=${IMPORT_DIRECTORY:-"./import"}
 
 # Controls which SCIP extraction strategy to use.
 # cross-file: filters by occurrence-based cross-file reference detection (default, recommended).
