@@ -109,3 +109,12 @@ if [ ! -d "${RELATE_INSTALLATION_DIRECTORY}" ] ; then
 else
     echo "setupRelate: ${RELATE_INSTALLATION_NAME} already installed"
 fi
+
+# Export RELATE_BIN for use by downstream scripts (e.g., enrichScipDataInRelate.sh)
+if isWindows; then
+    export RELATE_BIN="${RELATE_INSTALLATION_DIRECTORY}/relate.exe"
+else
+    export RELATE_BIN="${RELATE_INSTALLATION_DIRECTORY}/relate"
+fi
+
+echo "setupRelate: RELATE_BIN=${RELATE_BIN}"

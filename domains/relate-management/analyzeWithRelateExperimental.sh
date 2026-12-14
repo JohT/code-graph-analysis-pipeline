@@ -37,6 +37,7 @@ TOOLS_DIRECTORY=${TOOLS_DIRECTORY:-"tools"}
 DATA_DIRECTORY=${DATA_DIRECTORY:-"data"}
 RUNTIME_DIRECTORY=${RUNTIME_DIRECTORY:-"runtime"}
 RELATE_VERSION=${RELATE_VERSION:-"1.6.0"}
+RELATE_DATABASE=${RELATE_DATABASE:-"${DATA_DIRECTORY}/relate-scip.db"}
 
 # Local state
 keep_running=false
@@ -65,6 +66,7 @@ Environment variables (optional):
   DATA_DIRECTORY         Directory for database and state files. Default: data
   RUNTIME_DIRECTORY      Directory for logs and runtime data. Default: runtime
   RELATE_VERSION         Relate version to use. Default: 1.6.0
+  RELATE_DATABASE        Path to Relate database. Default: ${DATA_DIRECTORY}/relate-scip.db
 
 Example:
   cd temp/MyProject
@@ -140,6 +142,7 @@ else
     echo "analyzeWithRelateExperimental: Step 3 — Importing CSV into Relate..."
     IMPORT_DIRECTORY="${IMPORT_DIRECTORY}" \
     DATA_DIRECTORY="${DATA_DIRECTORY}" \
+    RELATE_DATABASE="${RELATE_DATABASE}" \
     TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" \
     RELATE_VERSION="${RELATE_VERSION}" \
         source "${REPOSITORY_ROOT}/domains/relate-scip-import/importScipIndexToRelate.sh"
@@ -148,9 +151,8 @@ echo ""
 
 # Step 3.5: Enrich Relate database with structural relationships
 echo "analyzeWithRelateExperimental: Step 3.5 — Enriching SCIP data in Relate..."
-RELATE_TOOLS_DIR="${TOOLS_DIRECTORY}" \
-DATA_DIRECTORY="${DATA_DIRECTORY}" \
-RELATE_VERSION="${RELATE_VERSION}" \
+RELATE_BIN="${RELATE_BIN}" \
+RELATE_DATABASE="${RELATE_DATABASE}" \
     bash "${REPOSITORY_ROOT}/domains/relate-scip-import/enrichScipDataInRelate.sh"
 echo ""
 
