@@ -358,10 +358,16 @@ jobs:
           if [ "${svg_count}" -gt 0 ]; then
             echo "Optimizing ${svg_count} SVG file(s)..."
             npm install svgo@4 --silent --no-progress --loglevel=error > /dev/null
-            # Decode numeric entities (except XML special chars: < > & " ') to avoid SAX parser entity count limits
-            find ./temp/${{ inputs.analysis-name }}/reports -name "*.svg" -type f -exec perl -pi -e 's/&#(?!38;|34;|39;|60;|62;)(\d+);/chr($1)/ge;' {} \;
-            # Minify SVG files in directory
-            npx --yes svgo@4 --folder ./temp/${{ inputs.analysis-name }}/reports --recursive --quiet
+            # Minify SVG files per-file; skip those exceeding entity limits (large graphs with many symbols).
+            # Skipping prevents minification to fail because of some SVG files exceeding SAX parser limits.
+            # Security: This is ok here since the SVG files were created by our own trusted pipeline (here) and are not user-supplied.
+            find ./temp/${{ inputs.analysis-name }}/reports -name "*.svg" -type f | while read svg; do
+              if ! npx --yes svgo@4 "$svg" --quiet 2>&1 | grep -q "entity count"; then
+                true
+              else
+                echo "Skipping minification for $(basename "$svg") (entity limit exceeded)"
+              fi
+            done
           else
             echo "No SVG files found, skipping optimization."
           fi
