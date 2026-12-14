@@ -114,26 +114,33 @@ if [ ! -d "${CSV_DIRECTORY}" ]; then
     exit 1
 fi
 
-# Check for required CSV files (prefer admin version if available)
-symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes_admin.csv"
-if [ ! -f "${symbol_nodes_csv}" ]; then
-    symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes.csv"
+# Check for required CSV files (standard format from scip-index-import)
+standard_symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes.csv"
+standard_symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges.csv"
+standard_external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes.csv"
+standard_projects_csv="${CSV_DIRECTORY}/scip_projects.csv"
+
+# Check if we need to convert CSVs to Relate-compatible format
+# Use Relate-specific CSVs if available, otherwise convert from standard format
+relate_symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes_relate.csv"
+relate_symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges_relate.csv"
+relate_external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes_relate.csv"
+relate_projects_csv="${CSV_DIRECTORY}/scip_projects_relate.csv"
+
+# If Relate-specific CSVs don't exist, convert from standard format
+if [ ! -f "${relate_symbol_nodes_csv}" ]; then
+    echo "importScipIndexToRelate: Converting standard CSVs to Relate-compatible format..."
+    IMPORT_DIRECTORY="${CSV_DIRECTORY}" bash "${RELATE_SCIP_IMPORT_DIR}/convertScipCsvsForRelateImport.sh" || {
+        echo "importScipIndexToRelate: Error: Failed to convert CSVs" >&2
+        exit 1
+    }
 fi
 
-symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges_admin.csv"
-if [ ! -f "${symbol_edges_csv}" ]; then
-    symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges.csv"
-fi
-
-external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes_admin.csv"
-if [ ! -f "${external_nodes_csv}" ]; then
-    external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes.csv"
-fi
-
-projects_csv="${CSV_DIRECTORY}/scip_projects_admin.csv"
-if [ ! -f "${projects_csv}" ]; then
-    projects_csv="${CSV_DIRECTORY}/scip_projects.csv"
-fi
+# Use Relate-specific CSVs
+symbol_nodes_csv="${relate_symbol_nodes_csv}"
+symbol_edges_csv="${relate_symbol_edges_csv}"
+external_nodes_csv="${relate_external_nodes_csv}"
+projects_csv="${relate_projects_csv}"
 
 # Validate required files exist
 if [ ! -f "${symbol_nodes_csv}" ]; then
@@ -146,20 +153,20 @@ if [ ! -f "${symbol_edges_csv}" ]; then
     exit 1
 fi
 
-echo "importScipIndexToRelate: CSV files found:"
-echo "importScipIndexToRelate:   - scip_symbol_nodes.csv (required)"
-echo "importScipIndexToRelate:   - scip_symbol_edges.csv (required)"
+echo "importScipIndexToRelate: CSV files found (Relate format):"
+echo "importScipIndexToRelate:   - scip_symbol_nodes_relate.csv (required)"
+echo "importScipIndexToRelate:   - scip_symbol_edges_relate.csv (required)"
 
 # Check for optional files
 if [ -f "${external_nodes_csv}" ]; then
-    echo "importScipIndexToRelate:   - scip_external_symbol_nodes.csv (optional)"
+    echo "importScipIndexToRelate:   - scip_external_symbol_nodes_relate.csv (optional)"
     have_external_nodes="yes"
 else
     have_external_nodes="no"
 fi
 
 if [ -f "${projects_csv}" ]; then
-    echo "importScipIndexToRelate:   - scip_projects.csv (optional)"
+    echo "importScipIndexToRelate:   - scip_projects_relate.csv (optional)"
     have_projects="yes"
 else
     have_projects="no"
@@ -176,20 +183,21 @@ fi
 echo "importScipIndexToRelate: Building import command..."
 
 # Node imports: Symbol nodes + optionally External nodes + optionally Projects
+# Note: Relate-specific CSVs have :ID and :LABEL columns that specify node IDs and labels
 declare -a relate_args
 relate_args=("import" "--database" "${RELATE_DATABASE}")
-relate_args+=("--nodes" "ScipNode=${symbol_nodes_csv}")
+relate_args+=("--nodes" "${symbol_nodes_csv}")
 
 if [ "${have_external_nodes}" = "yes" ]; then
-    relate_args+=("--nodes" "External=${external_nodes_csv}")
+    relate_args+=("--nodes" "${external_nodes_csv}")
 fi
 
 if [ "${have_projects}" = "yes" ]; then
-    relate_args+=("--nodes" "Project=${projects_csv}")
+    relate_args+=("--nodes" "${projects_csv}")
 fi
 
-# Edge imports: Symbol edges (from/to/edgeType/referenceCount)
-relate_args+=("--relationships" "DEPENDS_ON=${symbol_edges_csv}")
+# Edge imports: Symbol edges (using :START_ID and :END_ID columns from Relate-specific CSV)
+relate_args+=("--relationships" "${symbol_edges_csv}")
 relate_args+=("--on-error" "fail")
 
 # Execute Relate import
