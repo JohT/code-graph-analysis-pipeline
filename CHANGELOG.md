@@ -2,6 +2,18 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.5 - Fix SVG minification for large dependency graphs
+
+### 🐛 Bug Fixes
+
+* **Fix SVG minification for files exceeding XML entity limits** - SVG minification now gracefully skips files that exceed the SAX parser entity count limit instead of failing the entire optimization step. Large dependency graphs with many symbols are no longer affected. Character encoding led to invalid characters in minimized SVG files and needed to be reverted. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/717
+
+### 🔧 Other Changes
+
+* Updated AxonFramework to v5.4.3 (dependency update)
+* Updated @hpcc-js/wasm-graphviz-cli to v1.12.1 (dependency update)
+* Updated Miller to v6.24.0 (dependency update)
+
 ## v6.0.4 - Fix SCIP import for files with cross-file references
 
 ### 🐛 Bug Fixes
