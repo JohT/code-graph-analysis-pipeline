@@ -61,7 +61,7 @@ DATA_DIRECTORY=./custom-data \
 | `DATA_DIRECTORY` | `./data` | Base directory for database files |
 | `RELATE_DATABASE` | `${DATA_DIRECTORY}/relate-scip.db` | Output database path (must not exist) |
 | `TOOLS_DIRECTORY` | `tools` | Directory where Relate binary is installed |
-| `RELATE_VERSION` | `1.6.0` | Relate version (must match installed version) |
+| `RELATE_VERSION` | `1.7.0` | Relate version (must match installed version) |
 | `RELATE_BINARY` | _(auto-detected)_ | Explicit path to Relate binary |
 
 ## Example Workflow
@@ -79,11 +79,11 @@ INDICES_DIRECTORY=indices IMPORT_DIRECTORY=import \
 ../../domains/relate-scip-import/importScipIndexToRelate.sh
 
 # Step 3: Query the database via CLI
-./tools/relate-1.6.0/relate --database data/relate-scip.db \
+./tools/relate-1.7.0/relate --database data/relate-scip.db \
   "MATCH (n:Symbol) RETURN n.name, n.language LIMIT 10"
 
 # Step 4: Interactive exploration
-./tools/relate-1.6.0/relate --database data/relate-scip.db
+./tools/relate-1.7.0/relate --database data/relate-scip.db
 
 # Step 5: Start HTTP server for web browsing
 ./startRelate.sh

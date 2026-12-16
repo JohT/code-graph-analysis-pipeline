@@ -70,7 +70,7 @@ INDICES_DIRECTORY=indices IMPORT_DIRECTORY=import \
 ../../domains/relate-scip-import/enrichScipDataInRelate.sh
 
 # Step 5: Query or explore via CLI
-./tools/relate-1.6.0/relate --database data/relate-scip.db \
+./tools/relate-1.7.0/relate --database data/relate-scip.db \
   "MATCH (n) RETURN count(n) AS nodes"
 
 # Step 6 (optional): Start HTTP and Bolt servers in background
@@ -149,7 +149,7 @@ ps -p $(cat data/.relate.pid)
 
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
-| `RELATE_VERSION` | `1.6.0` | Relate version to download/use |
+| `RELATE_VERSION` | `1.7.0` | Relate version to download/use |
 | `TOOLS_DIRECTORY` | `tools` | Directory where Relate is installed |
 | `DATA_DIRECTORY` | `./data` | Directory containing database files |
 | `RUNTIME_DIRECTORY` | `./runtime` | Directory for logs and runtime state |

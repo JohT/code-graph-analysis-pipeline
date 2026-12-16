@@ -20,7 +20,7 @@
 #   TOOLS_DIRECTORY       Directory where Relate is installed. Default: tools
 #   DATA_DIRECTORY        Directory for database and state files. Default: data
 #   RUNTIME_DIRECTORY     Directory for logs and runtime data. Default: runtime
-#   RELATE_VERSION        Relate version to use. Default: 1.6.0
+#   RELATE_VERSION        Relate version to use. Default: 1.7.0
 
 # Fail on any error
 set -o errexit -o pipefail -o nounset
@@ -36,7 +36,7 @@ IMPORT_DIRECTORY=${IMPORT_DIRECTORY:-"import"}
 TOOLS_DIRECTORY=${TOOLS_DIRECTORY:-"tools"}
 DATA_DIRECTORY=${DATA_DIRECTORY:-"data"}
 RUNTIME_DIRECTORY=${RUNTIME_DIRECTORY:-"runtime"}
-RELATE_VERSION=${RELATE_VERSION:-"1.6.0"}
+RELATE_VERSION=${RELATE_VERSION:-"1.7.0"}
 RELATE_DATABASE=${RELATE_DATABASE:-"${DATA_DIRECTORY}/relate-scip.db"}
 
 # Local state
@@ -65,7 +65,7 @@ Environment variables (optional):
   TOOLS_DIRECTORY        Directory where Relate is installed. Default: tools
   DATA_DIRECTORY         Directory for database and state files. Default: data
   RUNTIME_DIRECTORY      Directory for logs and runtime data. Default: runtime
-  RELATE_VERSION         Relate version to use. Default: 1.6.0
+  RELATE_VERSION         Relate version to use. Default: 1.7.0
   RELATE_DATABASE        Path to Relate database. Default: ${DATA_DIRECTORY}/relate-scip.db
 
 Example:
