@@ -56,11 +56,6 @@ if [ -z "${RELATE_DATABASE}" ] || [ ! -d "${RELATE_DATABASE}" ]; then
     exit 1
 fi
 
-# Step 0: Add base semantic code index label to imported symbol nodes
-log_step "0" "Adding semantic code index labels to imported nodes..."
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Add_SCIP_Internal_Symbol_Label.cypher"
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Add_SCIP_Label_To_External_And_Project_Nodes.cypher"
-
 # Step 1: Apply kind-specific labels (before structural link creation)
 log_step "1" "Applying kind-specific labels to symbols..."
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Add_SCIP_Cross_File_Symbol_Type_Label.cypher"

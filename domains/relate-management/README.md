@@ -59,9 +59,9 @@ If you have SCIP indices and want explicit control over each step:
 # Step 1: Install Relate (if not already done)
 ../../domains/relate-management/setupRelate.sh
 
-# Step 2: Generate SCIP CSV files (if not already done)
+# Step 2: Generate admin-format CSV files (if not already done)
 INDICES_DIRECTORY=indices IMPORT_DIRECTORY=import \
-  ../../domains/scip-index-import/convertScipIndexToCsvForNeo4jCrossFileImport.sh
+  ../../domains/scip-index-import/convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh
 
 # Step 3: Import CSV into Relate (creates data/relate-scip.db)
 ../../domains/relate-scip-import/importScipIndexToRelate.sh

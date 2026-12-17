@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
 
-# Imports SCIP-generated CSV files into a Relate database.
-# Creates a new Relate database from SCIP symbol nodes, external nodes, and edges.
-
-# Requires Relate to be installed via domains/relate-management/setupRelate.sh
+# Imports SCIP admin-format CSV files into a Relate database.
+# Creates a new Relate database from SCIP symbol nodes, external nodes, edges, and project links.
+# Requires admin CSV files from convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh.
+# Requires Relate to be installed via domains/relate-management/setupRelate.sh.
 
 # Fail on any error
-set -o errexit -o pipefail
+set -o errexit -o pipefail -o nounset
+IFS=$'\n\t'
 
 # Default values
-CSV_DIRECTORY=${CSV_DIRECTORY:-"./import"}
+CSV_DIRECTORY=${CSV_DIRECTORY:-${IMPORT_DIRECTORY:-"./import"}}
 DATA_DIRECTORY=${DATA_DIRECTORY:-"$( pwd -P )/data"}
 RELATE_DATABASE=${RELATE_DATABASE:-"${DATA_DIRECTORY}/relate-scip.db"}
 TOOLS_DIRECTORY=${TOOLS_DIRECTORY:-"tools"}
 RELATE_VERSION=${RELATE_VERSION:-"1.7.0"}
-
-# Get this domain directory
-RELATE_SCIP_IMPORT_DIR=${RELATE_SCIP_IMPORT_DIR:-$( CDPATH=. cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P )}
 
 # Detect Relate binary
 detect_relate_binary() {
@@ -70,16 +68,18 @@ while [[ $# -gt 0 ]]; do
         --help)
             echo "Usage: $(basename "$0") [OPTIONS]"
             echo ""
-            echo "Creates a Relate database from SCIP-generated CSV files."
+            echo "Creates a Relate database from SCIP admin-format CSV files."
             echo ""
             echo "Options:"
-            echo "  --csv-directory PATH       Directory containing scip_*.csv files (default: ./import)"
+            echo "  --csv-directory PATH       Directory containing scip_*_admin.csv files (default: ./import)"
             echo "  --database PATH            Output Relate database path (default: data/relate-scip.db)"
             echo "  --relate-binary PATH       Path to Relate binary (auto-detected if not provided)"
             echo "  --tools-directory PATH     Directory where Relate is installed (default: tools)"
             echo "  --help                     Show this help message"
             echo ""
             echo "Environment Variables:"
+            echo "  CSV_DIRECTORY              Directory containing admin CSV files (default: \${IMPORT_DIRECTORY:-./import})"
+            echo "  IMPORT_DIRECTORY           Alternative to CSV_DIRECTORY (default: ./import)"
             echo "  DATA_DIRECTORY             Base directory for database files (default: ./data)"
             echo "  RELATE_DATABASE            Output database path (default: \${DATA_DIRECTORY}/relate-scip.db)"
             echo ""
@@ -88,7 +88,7 @@ while [[ $# -gt 0 ]]; do
             echo "  ./domains/relate-scip-import/importScipIndexToRelate.sh"
             echo ""
             echo "  # Import with explicit paths:"
-            echo "  CSV_DIRECTORY=temp/MyProject/import DATA_DIRECTORY=./mydata \\"
+            echo "  IMPORT_DIRECTORY=temp/MyProject/import DATA_DIRECTORY=./mydata \\"
             echo "    ./domains/relate-scip-import/importScipIndexToRelate.sh"
             exit 0
             ;;
@@ -114,62 +114,49 @@ if [ ! -d "${CSV_DIRECTORY}" ]; then
     exit 1
 fi
 
-# Check for required CSV files (standard format from scip-index-import)
-standard_symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes.csv"
-standard_symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges.csv"
-standard_external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes.csv"
-standard_projects_csv="${CSV_DIRECTORY}/scip_projects.csv"
+# Check for required admin-format CSV files
+symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes_admin.csv"
+symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges_admin.csv"
 
-# Check if we need to convert CSVs to Relate-compatible format
-# Use Relate-specific CSVs if available, otherwise convert from standard format
-relate_symbol_nodes_csv="${CSV_DIRECTORY}/scip_symbol_nodes_relate.csv"
-relate_symbol_edges_csv="${CSV_DIRECTORY}/scip_symbol_edges_relate.csv"
-relate_external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes_relate.csv"
-relate_projects_csv="${CSV_DIRECTORY}/scip_projects_relate.csv"
-
-# If Relate-specific CSVs don't exist, convert from standard format
-if [ ! -f "${relate_symbol_nodes_csv}" ]; then
-    echo "importScipIndexToRelate: Converting standard CSVs to Relate-compatible format..."
-    IMPORT_DIRECTORY="${CSV_DIRECTORY}" bash "${RELATE_SCIP_IMPORT_DIR}/convertScipCsvsForRelateImport.sh" || {
-        echo "importScipIndexToRelate: Error: Failed to convert CSVs" >&2
-        exit 1
-    }
-fi
-
-# Use Relate-specific CSVs
-symbol_nodes_csv="${relate_symbol_nodes_csv}"
-symbol_edges_csv="${relate_symbol_edges_csv}"
-external_nodes_csv="${relate_external_nodes_csv}"
-projects_csv="${relate_projects_csv}"
-
-# Validate required files exist
 if [ ! -f "${symbol_nodes_csv}" ]; then
     echo "importScipIndexToRelate: Error: Missing required file: ${symbol_nodes_csv}" >&2
+    echo "importScipIndexToRelate: Run convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh first." >&2
     exit 1
 fi
 
 if [ ! -f "${symbol_edges_csv}" ]; then
     echo "importScipIndexToRelate: Error: Missing required file: ${symbol_edges_csv}" >&2
+    echo "importScipIndexToRelate: Run convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh first." >&2
     exit 1
 fi
 
-echo "importScipIndexToRelate: CSV files found (Relate format):"
-echo "importScipIndexToRelate:   - scip_symbol_nodes_relate.csv (required)"
-echo "importScipIndexToRelate:   - scip_symbol_edges_relate.csv (required)"
+echo "importScipIndexToRelate: CSV files found (admin format):"
+echo "importScipIndexToRelate:   - scip_symbol_nodes_admin.csv (required)"
+echo "importScipIndexToRelate:   - scip_symbol_edges_admin.csv (required)"
 
 # Check for optional files
+external_nodes_csv="${CSV_DIRECTORY}/scip_external_symbol_nodes_admin.csv"
 if [ -f "${external_nodes_csv}" ]; then
-    echo "importScipIndexToRelate:   - scip_external_symbol_nodes_relate.csv (optional)"
+    echo "importScipIndexToRelate:   - scip_external_symbol_nodes_admin.csv (optional)"
     have_external_nodes="yes"
 else
     have_external_nodes="no"
 fi
 
+projects_csv="${CSV_DIRECTORY}/scip_projects_admin.csv"
 if [ -f "${projects_csv}" ]; then
-    echo "importScipIndexToRelate:   - scip_projects_relate.csv (optional)"
+    echo "importScipIndexToRelate:   - scip_projects_admin.csv (optional)"
     have_projects="yes"
 else
     have_projects="no"
+fi
+
+project_links_csv="${CSV_DIRECTORY}/scip_symbol_project_links_admin.csv"
+if [ -f "${project_links_csv}" ]; then
+    echo "importScipIndexToRelate:   - scip_symbol_project_links_admin.csv (optional)"
+    have_project_links="yes"
+else
+    have_project_links="no"
 fi
 
 # Check if database already exists
@@ -182,8 +169,8 @@ fi
 # Build Relate import command
 echo "importScipIndexToRelate: Building import command..."
 
-# Node imports: Symbol nodes + optionally External nodes + optionally Projects
-# Note: Relate-specific CSVs have :ID and :LABEL columns that specify node IDs and labels
+# Node imports: admin CSV format with :ID and :LABEL columns understood natively by Relate import.
+# No label prefix needed; labels are assigned from the :LABEL column in each admin CSV.
 declare -a relate_args
 relate_args=("import" "--database" "${RELATE_DATABASE}")
 relate_args+=("--nodes" "${symbol_nodes_csv}")
@@ -196,8 +183,13 @@ if [ "${have_projects}" = "yes" ]; then
     relate_args+=("--nodes" "${projects_csv}")
 fi
 
-# Edge imports: Symbol edges (using :START_ID and :END_ID columns from Relate-specific CSV)
+# Relationship imports: :TYPE column in admin CSV assigns the relationship type.
 relate_args+=("--relationships" "${symbol_edges_csv}")
+
+if [ "${have_project_links}" = "yes" ]; then
+    relate_args+=("--relationships" "${project_links_csv}")
+fi
+
 relate_args+=("--on-error" "fail")
 
 # Execute Relate import
