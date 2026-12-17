@@ -65,16 +65,15 @@ execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Add_SCIP_Cross_F
 
 # Step 2: Create structural nodes (File, Module, Artifact)
 log_step "2" "Creating structural nodes (File, Module, Artifact)..."
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Create_SCIP_File_Nodes.cypher"
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Create_SCIP_Module_Nodes.cypher"
+execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Create_SCIP_File_Nodes.cypher"
+execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Create_SCIP_Module_Nodes_For_Internal_Symbols.cypher"
 execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Create_SCIP_Artifact_Nodes.cypher"
 
 # Step 3: Create structural relationships (CONTAINS, SOURCE_FILE)
 log_step "3" "Creating structural relationships..."
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Symbol_SOURCE_FILE_SCIP_File.cypher"
-# Relate variants: match by module name property instead of extracting from paths
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Link_SCIP_Module_CONTAINS_SCIP_InternalSymbol.cypher"
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Link_SCIP_Module_CONTAINS_SCIP_File.cypher"
+execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Module_CONTAINS_SCIP_InternalSymbol.cypher"
+execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Module_CONTAINS_SCIP_File.cypher"
 # Relate variant: match artifacts by packageId + packageManager instead of fqn
 execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Link_SCIP_Artifact_CONTAINS_SCIP_Module.cypher"
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Artifact_CONTAINS_SCIP_ExternalType.cypher"
@@ -84,8 +83,7 @@ execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Project
 # Step 4: Create dependency relationships (DEPENDS_ON)
 log_step "4" "Creating dependency relationships..."
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_File_DEPENDS_ON_SCIP_File.cypher"
-# Relate variant: uses .name property instead of .fqn (Relate modules have no .fqn property)
-execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Link_SCIP_Module_DEPENDS_ON_SCIP_Module.cypher"
+execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Module_DEPENDS_ON_SCIP_Module.cypher"
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/structure/Link_SCIP_Artifact_DEPENDS_ON_SCIP_Artifact.cypher"
 
 # Step 5: Enrich nodes with computed properties (test markers, project names, dependency counts)
