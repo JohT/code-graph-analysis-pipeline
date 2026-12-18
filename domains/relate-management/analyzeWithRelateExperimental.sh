@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 
 # Experimental end-to-end SCIP analysis workflow with Relate (file-based graph database).
-# Automates setup, SCIP CSV conversion, import, and starts an interactive Relate server.
+# Automates setup, SCIP CSV conversion, import, git history import, and starts an interactive Relate server.
 #
 # Requires: SCIP *.json indices in the indices/ subdirectory of the analysis workspace.
+# Optionally imports git history when a source/ directory with git repositories is present.
 # Run from: the analysis workspace directory (e.g., temp/MyProject).
 #
 # Usage:
@@ -15,12 +16,14 @@
 #   --help             Print this usage information and exit
 #
 # Environment variables (optional):
-#   INDICES_DIRECTORY     Directory containing *.scip.json files. Default: indices
-#   IMPORT_DIRECTORY      Temporary directory for SCIP CSV files. Default: import
-#   TOOLS_DIRECTORY       Directory where Relate is installed. Default: tools
-#   DATA_DIRECTORY        Directory for database and state files. Default: data
-#   RUNTIME_DIRECTORY     Directory for logs and runtime data. Default: runtime
-#   RELATE_VERSION        Relate version to use. Default: 1.7.0
+#   INDICES_DIRECTORY                        Directory containing *.scip.json files. Default: indices
+#   IMPORT_DIRECTORY                         Temporary directory for SCIP CSV files. Default: import
+#   TOOLS_DIRECTORY                          Directory where Relate is installed. Default: tools
+#   DATA_DIRECTORY                           Directory for database and state files. Default: data
+#   RUNTIME_DIRECTORY                        Directory for logs and runtime data. Default: runtime
+#   RELATE_VERSION                           Relate version to use. Default: 1.7.0
+#   SOURCE_DIRECTORY                         Directory containing git repositories. Default: source
+#   IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT Set to none to skip git history import. Default: full
 
 # Fail on any error
 set -o errexit -o pipefail -o nounset
@@ -49,7 +52,7 @@ usage() {
 Usage: $0 [OPTIONS]
 
 Experimental end-to-end SCIP analysis workflow with Relate.
-Automates setup, SCIP CSV conversion, import, and starts an interactive Relate server.
+Automates setup, SCIP CSV conversion, import, git history import, and starts an interactive Relate server.
 
 Options:
   --keep-running     Keep Relate server running after script completes (manual exploration)
@@ -58,15 +61,18 @@ Options:
 Prerequisites:
   - Run from the analysis workspace directory (e.g., temp/MyProject)
   - Create an 'indices' subdirectory containing one or more *.scip.json files
+  - Optionally create a 'source' subdirectory containing git repositories for git history import
 
 Environment variables (optional):
-  INDICES_DIRECTORY      Directory containing *.scip.json files. Default: indices
-  IMPORT_DIRECTORY       Temporary directory for SCIP CSV files. Default: import
-  TOOLS_DIRECTORY        Directory where Relate is installed. Default: tools
-  DATA_DIRECTORY         Directory for database and state files. Default: data
-  RUNTIME_DIRECTORY      Directory for logs and runtime data. Default: runtime
-  RELATE_VERSION         Relate version to use. Default: 1.7.0
-  RELATE_DATABASE        Path to Relate database. Default: ${DATA_DIRECTORY}/relate-scip.db
+  INDICES_DIRECTORY                        Directory containing *.scip.json files. Default: indices
+  IMPORT_DIRECTORY                         Temporary directory for SCIP CSV files. Default: import
+  TOOLS_DIRECTORY                          Directory where Relate is installed. Default: tools
+  DATA_DIRECTORY                           Directory for database and state files. Default: data
+  RUNTIME_DIRECTORY                        Directory for logs and runtime data. Default: runtime
+  RELATE_VERSION                           Relate version to use. Default: 1.7.0
+  RELATE_DATABASE                          Path to Relate database. Default: ${DATA_DIRECTORY}/relate-scip.db
+  SOURCE_DIRECTORY                         Directory containing git repositories. Default: source
+  IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT Set to none to skip git history import. Default: full
 
 Example:
   cd temp/MyProject
@@ -154,6 +160,20 @@ echo "analyzeWithRelateExperimental: Step 3.5 — Enriching SCIP data in Relate.
 RELATE_BIN="${RELATE_BIN}" \
 RELATE_DATABASE="${RELATE_DATABASE}" \
     bash "${REPOSITORY_ROOT}/domains/relate-scip-import/enrichScipDataInRelate.sh"
+echo ""
+
+# Step 3.7: Import git history when source/ exists and import is not disabled.
+# git-to-graph is idempotent: re-running the same repository does not duplicate data.
+if [ -d "${SOURCE_DIRECTORY:-source}" ] && [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-full}" != "none" ]; then
+    echo "analyzeWithRelateExperimental: Step 3.7 — Importing git history from ${SOURCE_DIRECTORY:-source}..."
+    RELATE_BIN="${RELATE_BIN}" \
+    RELATE_DATABASE="${RELATE_DATABASE}" \
+    SOURCE_DIRECTORY="${SOURCE_DIRECTORY:-source}" \
+    IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT="${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-full}" \
+        bash "${REPOSITORY_ROOT}/domains/relate-git-import/importGitToRelate.sh"
+else
+    echo "analyzeWithRelateExperimental: Step 3.7 — Skipping git history import (no source/ or IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=none)."
+fi
 echo ""
 
 # Step 4: Start Relate server
