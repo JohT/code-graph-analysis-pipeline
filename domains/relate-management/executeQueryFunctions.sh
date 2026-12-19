@@ -6,7 +6,9 @@
 # - GRAPH_DATABASE=Neo4j (default): uses Neo4j's HTTP API or cypher-shell
 # - GRAPH_DATABASE=Relate: uses Relate CLI (requires RELATE_BIN to be set)
 #
-# Requires executeQuery.sh (for Neo4j HTTP API mode)
+# Requires:
+# - detectRelateConfiguration.sh (for auto-detection of GRAPH_DATABASE, RELATE_BIN, RELATE_DATABASE)
+# - executeQuery.sh (for Neo4j HTTP API mode)
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
 # Treat unbound variables as errors ("nounset")
@@ -21,12 +23,24 @@ IFS=$'\n\t'
 # This way non-standard tools like readlink aren't needed.
 SCRIPTS_DIR=${SCRIPTS_DIR:-$( CDPATH=. cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P )} # Repository directory containing the shell scripts
 
-# Determine which graph database to use (default: Neo4j)
-GRAPH_DATABASE=${GRAPH_DATABASE:-Neo4j}
+# Source auto-detection logic (must be before validation)
+source "${SCRIPTS_DIR}/detectRelateConfiguration.sh"
 
-# Relate-specific configuration
-RELATE_BIN=${RELATE_BIN:-}
-RELATE_DATABASE=${RELATE_DATABASE:-}
+# Validate Relate configuration before using it
+_validate_relate_before_use() {
+    if [ -z "${RELATE_BIN}" ]; then
+        echo "executeQueryFunctions: Error: RELATE_BIN not found. Set TOOLS_DIRECTORY to point to Relate installation." >&2
+        return 1
+    fi
+    if [ ! -x "${RELATE_BIN}" ]; then
+        echo "executeQueryFunctions: Error: RELATE_BIN <${RELATE_BIN}> is not executable" >&2
+        return 1
+    fi
+    if [ -z "${RELATE_DATABASE}" ]; then
+        echo "executeQueryFunctions: Error: RELATE_DATABASE environment variable is not set" >&2
+        return 1
+    fi
+}
 
 # Extract the value of one key out of a "key=value" array e.g. for query parameters. 
 # The first argument is the name of the target key.
@@ -52,24 +66,10 @@ extractQueryParameter() {
     return 0
 }
 
-# Validate Relate configuration
-_validate_relate_config() {
-    if [ -z "${RELATE_BIN}" ]; then
-        echo "executeQueryFunctions: Error: RELATE_BIN environment variable is not set" >&2
-        return 1
-    fi
-    if [ ! -x "${RELATE_BIN}" ]; then
-        echo "executeQueryFunctions: Error: RELATE_BIN <${RELATE_BIN}> is not executable" >&2
-        return 1
-    fi
-    if [ -z "${RELATE_DATABASE}" ]; then
-        echo "executeQueryFunctions: Error: RELATE_DATABASE environment variable is not set" >&2
-        return 1
-    fi
-}
-
 # Execute a Cypher query file using Relate CLI and return CSV output
 _execute_cypher_relate() {
+    _validate_relate_before_use || return 1
+    
     local cypherFileName="${1}"
     
     if [ ! -f "${cypherFileName}" ]; then
