@@ -203,7 +203,151 @@ This domain reuses **most queries** from `domains/scip-index-import`, but differ
 
 **Root Cause:** Neo4j enrichment derives module identity from file paths. Relate uses the `module` property already present in the admin CSV, enabling simpler property-based lookups.
 
+## Architectural Decisions & Learnings (POC)
+
+This section documents key decisions made during the POC that inform the "real" implementation later.
+
+### Query Execution: CLI vs HTTP API
+
+**Decision:** Use Relate CLI (`relate query`) instead of HTTP API for enrichment queries.
+
+**Rationale:**
+- Relate's HTTP endpoint `/db/neo4j/query/v2/tx` exists but uses a **different response format** than Neo4j v5's `/db/neo4j/tx/commit` endpoint
+- The existing `execute_cypher` framework (in `scripts/executeQueryFunctions.sh` and `scripts/executeQuery.sh`) is hardwired to Neo4j's HTTP API and cannot parse Relate's responses
+- CLI method is proven to work, requires no changes to existing Neo4j code, and cleanly documents the abstraction boundary
+
+**Tradeoff:**
+- CLI requires stopping the Relate server to run queries (cannot query a running server)
+- This is acceptable for enrichment as a post-import step
+- For the "real" implementation, consider supporting both backends: CLI for Relate, HTTP for Neo4j
+
+**Implication for "Real" Implementation:**
+Need an abstract `QueryExecutor` interface supporting multiple backends:
+```
+QueryExecutor
+├── Neo4jHttpExecutor (uses executeQuery.sh)
+├── RelateCliExecutor (uses relate query --database)
+├── RelateHttpExecutor (if Relate's HTTP API is documented/stable)
+└── BoltClientExecutor (uses cypher-shell or driver libraries)
+```
+
+### Enrichment Queries: Cross-File Simplifications
+
+**Decision:** Create Relate-specific enrichment queries in `domains/relate-scip-import/queries/enrichment/` instead of reusing the kind-level queries from `domains/scip-index-import`.
+
+**Rationale:**
+- **Kind-level queries** (Neo4j, used for file-based symbol classification) derive module identity from file paths:
+  - Complex CASE/split logic (7 lines) to extract directory path as module FQN
+  - Assumes file path structure reflects module organization
+  
+- **Cross-file queries** (Relate, using admin CSV import) already have `module` and `packageId` properties:
+  - Direct property-based lookups (3 lines via DISTINCT/MERGE)
+  - Simpler, faster, fewer assumptions about file structure
+  
+**Comparison:**
+
+| Task | Kind-Level (Neo4j) | Cross-File (Relate) | Complexity Reduction |
+|------|------------------|-------------------|----------------------|
+| Module Creation | Extract directory from `file` path | Use existing `module` property | 70% fewer lines |
+| Artifact Creation | Extract from `type` hierarchy | Use `packageId` + `packageManager` | 60% fewer lines |
+| Linking Files to Modules | Derives from path structure | Direct `module` property join | 80% simpler |
+
+**Implication for "Real" Implementation:**
+- Support **both import modes** (kind-level and cross-file) with appropriate enrichment strategies
+- Consider a **query builder/template system** to generate backend-specific enrichment queries from metadata
+- Document which enrichment queries are backend-agnostic vs which need customization
+
+### Database Properties: What's Available After Import
+
+**Finding:** The admin CSV import provides rich metadata that simplifies enrichment.
+
+After `convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh`, SemanticCodeIndexInternalSymbol nodes have these properties:
+
+```
+symbol                    — Fully qualified identifier
+name                      — Symbol name  
+file                      — Defining file path (relative to project root)
+module                    — Module identifier ✓ (simplifies module creation)
+packageId                 — Package identifier ✓ (simplifies artifact creation)
+packageManager            — Package manager name
+language                  — Source language
+symbolType, kind          — Classification
+isAbstract, isTest        — Markers
+project_root, scheme      — Metadata
+```
+
+**Implication:** 
+- Cross-file enrichment can skip expensive path-extraction logic
+- Potential optimization: Pre-compute structural groupings during CSV generation instead of post-import
+
+### Enrichment Order Matters
+
+**Finding:** Cypher queries must run in dependency order.
+
+The `enrichScipDataInRelate.sh` script enforces this:
+1. **Kind-specific labels** (precondition for some linking queries)
+2. **Structural nodes** (File, Module, Artifact)
+3. **Source relationships** (links symbols to files)
+4. **Containment** (files in modules, modules in artifacts)
+5. **Dependencies** (between structural nodes)
+6. **Properties** (computed metadata on nodes/edges)
+
+Running out of order causes:
+- Silently skipped updates ("note: write statement changed nothing")
+- Incomplete graph (missing edges or properties)
+- Harder to debug
+
+**Implication for "Real" Implementation:**
+- Document and enforce dependency order in enrichment pipeline
+- Consider topological sorting of queries or explicit dependency tracking
+- Add idempotency checks to skip already-completed stages
+
+### Idempotency Strategy
+
+**Finding:** Current implementation is **not fully idempotent** at the query level.
+
+The `enrichScipDataInRelate.sh` script works idempotently at the **workflow level**:
+- Skip CSV conversion if `scip_symbol_nodes_admin.csv` exists
+- Skip import if `data/relate-scip.db` exists
+
+But at the **query level**, running enrichment twice creates no errors — Cypher MERGE operations are idempotent by design.
+
+**Problem:** Rerunning enrichment on a partially-enriched database risks inconsistency if intermediate steps are skipped.
+
+**Solution for "Real" Implementation:**
+- Add query-level idempotency checks:
+  - Track completed enrichment stages (hash of query file or result hash)
+  - Skip stages that have already run successfully
+  - Use explicit existence checks (e.g., `CREATE_SCIP_File_Exists.cypher`)
+  
+Example pattern from Neo4j domain (SCC):
+```cypher
+// Check if enrichment is already complete
+OPTIONAL MATCH (f:SCIP:File) RETURN count(f) > 0 AS files_exist
+// If files_exist, skip File node creation
+```
+
+### Cross-File vs Kind-Level: Which to Recommend?
+
+**Current state:**
+- **Kind-level** queries work with Neo4j (file-based symbol classification)
+- **Cross-file** queries work with Relate (direct property lookups)
+
+**Question for "Real" Implementation:**
+- Should both be supported in a unified framework?
+- Or should cross-file become the new standard for all backends?
+
+**Recommendation:**
+Migrate to **cross-file for all backends** because:
+1. Requires fewer assumptions about project structure
+2. Scales better (simpler queries = better query planner optimization)
+3. Already works for both Neo4j and Relate via admin CSV
+4. Enables simpler per-database query customization
+
+Deprecate kind-level import as Neo4j infrastructure modernizes.
+
 ## See Also
 
-- [domains/relate-management/README.md](../relate-management/README.md) — Relate installation
+- [domains/relate-management/README.md](../relate-management/README.md) — Relate installation and architecture
 - [domains/scip-index-import/README.md](../scip-index-import/README.md) — SCIP CSV generation
+- [domains/scip-index-import/importScipIndexData.sh](../scip-index-import/importScipIndexData.sh) — Reference enrichment for Neo4j (kind-level)

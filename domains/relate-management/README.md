@@ -222,10 +222,258 @@ runtime/
     └── relate.log          (created by startRelate.sh; console output redirected here)
 ```
 
-## Next steps
+## Architectural Decisions & Learnings (POC)
 
-- Relate is in active development. New versions can be pulled via `RELATE_VERSION` environment variable.
-- This domain currently handles installation, start/stop, and HTTP/Bolt server management. Future enhancements could include:
-  - Configuration templates for database creation
-  - Helper scripts for common operations (import, export, schema validation)
-  - Integration examples with the analysis pipeline
+This section documents key decisions and findings from the POC that should inform the "real" implementation.
+
+### Why Separate Domain (relate-management vs relate-scip-import)
+
+**Decision:** Split responsibilities into two domains:
+- `relate-management`: Installation, server lifecycle (start/stop), network protocols
+- `relate-scip-import`: CSV import, enrichment, graph queries
+
+**Rationale:**
+- Mirrors the existing Neo4j split (neo4j-management vs scip-index-import)
+- Enables independent evolution (e.g., adding new analyzers to relate-scip-import without touching server management)
+- Clearer separation of concerns for future multi-database support
+
+**Implication for "Real" Implementation:**
+This pattern should scale to supporting N graph databases:
+```
+Database A Management ─┐
+Database B Management ├─→ Shared SCIP Import Logic (or abstracted)
+Database C Management ┘
+```
+
+### Query Execution Framework: The Core Abstraction Gap
+
+**Problem:** The existing query execution framework (`scripts/executeQuery.sh`, `scripts/executeQueryFunctions.sh`) is tightly coupled to Neo4j's HTTP API:
+
+```bash
+execute_cypher "${query_file}" # → Neo4j HTTP API only
+```
+
+**What It Does (Neo4j-specific):**
+1. Reads Cypher query file
+2. Encodes as JSON for Neo4j HTTP API
+3. POSTs to `http://localhost:${NEO4J_HTTP_PORT}/${NEO4J_HTTP_TRANSACTION_ENDPOINT}`
+4. Authenticates with `NEO4J_INITIAL_PASSWORD`
+5. Parses Neo4j's response JSON (`.results[0].data`)
+6. Converts to CSV for shell scripting
+
+**Why It Doesn't Work for Relate:**
+- Relate's HTTP endpoint `/db/neo4j/query/v2/tx` exists but:
+  - Response structure differs from Neo4j's (bookmarks, transaction metadata)
+  - No direct `.results[0].data` equivalent
+  - Different authentication flow (token-based vs password-based)
+  
+- Relate CLI (`relate query`) works but:
+  - Requires database to be not locked by HTTP server
+  - Different output format (not JSON by default)
+  - Requires Relate binary in tools directory
+
+**Current Workaround:** 
+Created `enrichScipDataInRelate.sh` that:
+- Uses Relate CLI directly for enrichment queries
+- Stops the server before enrichment, starts after
+- Parses CLI output manually
+
+**Implication for "Real" Implementation:**
+
+The core abstraction needed is a **Query Executor Framework**:
+
+```bash
+# Instead of:
+execute_cypher query.cypher  # Neo4j only
+
+# Should support:
+execute_cypher --backend neo4j query.cypher
+execute_cypher --backend relate query.cypher
+execute_cypher --backend bolt query.cypher
+```
+
+**Proposed interface:**
+
+```bash
+# QueryExecutor interface (pseudo-code)
+execute_cypher_on_backend() {
+  local backend="${GRAPH_DATABASE_BACKEND:-neo4j}"  # neo4j, relate, bolt, etc.
+  local query_file="${1}"
+  
+  case "${backend}" in
+    neo4j)
+      # Use existing executeQuery.sh (HTTP API)
+      execute_cypher_neo4j_http "${query_file}"
+      ;;
+    relate)
+      # Use Relate CLI
+      execute_cypher_relate_cli "${query_file}"
+      ;;
+    bolt)
+      # Use cypher-shell or driver (if available)
+      execute_cypher_bolt "${query_file}"
+      ;;
+    *)
+      echo "Unknown backend: ${backend}" >&2
+      return 1
+      ;;
+  esac
+}
+```
+
+**Implementation challenges:**
+1. Response format varies (CSV vs JSON vs nested objects)
+2. Authentication mechanisms differ (password vs token vs mTLS)
+3. Some backends require server startup, others don't (CLI)
+4. Error messages and exit codes vary
+5. Query language may differ slightly (Cypher 25 vs 24 compatibility)
+
+### Database Lifecycle: CLI vs Server Mode
+
+**Finding:** Relate supports two fundamentally different access patterns:
+
+| Pattern | Method | Pros | Cons | Use Case |
+|---------|--------|------|------|----------|
+| **CLI (embedded)** | `relate --database <path> <cypher>` | Direct, no server needed, transactional | Cannot run concurrent queries, slow for many small queries | Batch operations, scripts |
+| **Server (HTTP/Bolt)** | `relate serve --database <path>` → HTTP:7687/Bolt:7688 | Concurrent clients, fast for interactive work | Server process overhead, must manage lifecycle | Web UI, dashboard, driver libraries |
+
+**Current Implementation:**
+- **Enrichment** uses CLI (pragmatic choice for POC)
+- **Exploration** uses Server mode (via neo4j-browser)
+
+**Tradeoff:**
+- Enrichment runs with server stopped (avoid write conflicts)
+- Exploration requires server running
+
+**Implication for "Real" Implementation:**
+1. **If enrichment should run with server online** (e.g., live pipeline):
+   - Consider locking/serialization (Relate may support transactions)
+   - Or batch queries into single session
+   
+2. **If enrichment should run with server offline** (current approach):
+   - Document this limitation clearly
+   - Consider compound operation: stop → enrich → start
+   - Or use CLI-only for enrichment, deprecate server mode for it
+
+3. **Future: Embedded API**:
+   - Relate mentions an embedded API for in-process usage
+   - If available, could eliminate server startup overhead for enrichment
+
+### Telemetry Handling
+
+**Decision:** Disable telemetry by default via `DO_NOT_TRACK=1` environment variable.
+
+**Verification:** Checked against [Relate Privacy & Telemetry docs](https://relatedb.ai/docs/reference/privacy-and-telemetry) — confirmed this is the correct approach.
+
+**Implication for "Real" Implementation:**
+- Document telemetry defaults for other backends (Neo4j, etc.)
+- Provide opt-out mechanism (environment variables or config file)
+- Ensure CI/CD environments always disable telemetry
+
+### File-Based Databases vs Server Model
+
+**Key Difference from Neo4j:**
+- **Neo4j**: Server-based (single process manages all databases)
+- **Relate**: File-based (database = directory; server optional)
+
+**Implications:**
+
+| Aspect | Neo4j | Relate |
+|--------|-------|--------|
+| **Multiple Databases** | Shared server instance | Separate directories |
+| **Isolation** | Server manages access control | Filesystem permissions |
+| **Persistence** | Server state → disk | Direct file writes |
+| **Backup** | Server backup API | Copy directory |
+| **Versioning** | Schema versioning in server | Manifest.json per database |
+
+**Directory Structure:**
+
+```
+# Neo4j (server model)
+~/.neo4j/data/
+├── databases/
+│   ├── neo4j/
+│   ├── analysis/
+│   └── test/
+└── transactions/
+
+# Relate (file-based model)
+./data/
+├── relate-scip.db/        # First database
+│   ├── manifest.json
+│   ├── nodes/
+│   └── relationships/
+├── relate-compare.db/     # Second database (different directory)
+│   ├── manifest.json
+│   ├── nodes/
+│   └── relationships/
+```
+
+**Implication for "Real" Implementation:**
+- Adapt workspace assumptions from "single Neo4j instance" to "multiple file-based databases"
+- Provide helpers for database management (copy, delete, merge)
+- Consider workspace switching (similar to Neo4j role switching)
+
+### Version Compatibility
+
+**Testing:** POC developed against Relate 1.6.0 and verified with 1.7.0.
+
+**Known compatibility:**
+- ✅ Cypher 25 syntax (similar to Neo4j 5.x)
+- ✅ Admin CSV import format (using Neo4j bulk loader conventions)
+- ✅ Bolt protocol (compatible with neo4j-browser and neo4j drivers)
+- ✅ HTTP API (basic queries, different response format)
+
+**Potential issues for future versions:**
+- Cypher syntax evolution (functions, operators)
+- Admin CSV format changes
+- Bolt protocol updates
+
+**Implication for "Real" Implementation:**
+- Pin Relate version in CI/CD (like Neo4j)
+- Test enrichment queries against version changes
+- Document minimum supported version
+
+### Logging and Observability
+
+**Current approach:**
+- Logs redirected to `runtime/logs/relate.log` (file)
+- No structured logging yet
+- PID file for process management (`data/.relate.pid`)
+
+**Challenges discovered:**
+- Server startup log timing unpredictable
+- No readiness probe (HTTP not ready until after server fully initialized)
+- Logs mixed with stderr (make ordering unclear)
+
+**Implication for "Real" Implementation:**
+- Add health check endpoint (`GET /health` or similar)
+- Implement structured logging (JSON events)
+- Coordinate with existing logging framework (if any)
+
+## Bridging to Real Implementation
+
+### Quick Reference: POC-to-Production Checklist
+
+- [ ] **Abstract Query Executor**: Support `execute_cypher --backend <name>`
+- [ ] **Idempotency Tracking**: Record which enrichment stages completed
+- [ ] **Error Handling**: Better diagnostics (which query failed, why)
+- [ ] **Testing**: Unit tests for enrichment queries
+- [ ] **Documentation**: Graph schema documentation per backend
+- [ ] **Performance**: Baseline query times, optimization targets
+- [ ] **Multi-database Support**: Enable N concurrent databases
+- [ ] **Cypher Compatibility Matrix**: Document version compatibility per backend
+
+### Key Decisions Needed Before Production
+
+1. **CLI vs HTTP for queries:** Keep CLI-based CLI for Relate or add HTTP support?
+2. **Server lifecycle:** Always-on server, or on-demand startup for each operation?
+3. **Query versioning:** How to manage Cypher query evolution across versions?
+4. **Multi-backend:** Support Neo4j + Relate in parallel, or fork implementations?
+5. **Enrichment scope:** Which enrichment queries are truly backend-agnostic?
+
+## See Also
+
+- [domains/relate-scip-import/README.md](../relate-scip-import/README.md) — Import and enrichment architecture
+- [domains/relate-scip-import/enrichScipDataInRelate.sh](../relate-scip-import/enrichScipDataInRelate.sh) — Implementation reference (CLI-based)
+- [scripts/executeQueryFunctions.sh](../../scripts/executeQueryFunctions.sh) — Existing Neo4j query executor (to abstract)
