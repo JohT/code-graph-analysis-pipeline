@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Experimental end-to-end SCIP analysis workflow with Relate (file-based graph database).
-# Automates setup, SCIP CSV conversion, import, git history import, and starts an interactive Relate server.
+# Automates setup, SCIP CSV conversion, import, git history import, analysis reports, and starts an interactive Relate server.
 #
 # Requires: SCIP *.json indices in the indices/ subdirectory of the analysis workspace.
 # Optionally imports git history when a source/ directory with git repositories is present.
@@ -21,6 +21,7 @@
 #   TOOLS_DIRECTORY                          Directory where Relate is installed. Default: tools
 #   DATA_DIRECTORY                           Directory for database and state files. Default: data
 #   RUNTIME_DIRECTORY                        Directory for logs and runtime data. Default: runtime
+#   REPORTS_DIRECTORY                        Directory for analysis CSV and chart output. Default: reports
 #   RELATE_VERSION                           Relate version to use. Default: 1.7.0
 #   SOURCE_DIRECTORY                         Directory containing git repositories. Default: source
 #   IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT Set to none to skip git history import. Default: full
@@ -39,6 +40,7 @@ IMPORT_DIRECTORY=${IMPORT_DIRECTORY:-"import"}
 TOOLS_DIRECTORY=${TOOLS_DIRECTORY:-"tools"}
 DATA_DIRECTORY=${DATA_DIRECTORY:-"data"}
 RUNTIME_DIRECTORY=${RUNTIME_DIRECTORY:-"runtime"}
+REPORTS_DIRECTORY=${REPORTS_DIRECTORY:-"reports"}
 RELATE_VERSION=${RELATE_VERSION:-"1.7.0"}
 RELATE_DATABASE=${RELATE_DATABASE:-"${DATA_DIRECTORY}/relate-scip.db"}
 
@@ -52,7 +54,7 @@ usage() {
 Usage: $0 [OPTIONS]
 
 Experimental end-to-end SCIP analysis workflow with Relate.
-Automates setup, SCIP CSV conversion, import, git history import, and starts an interactive Relate server.
+Automates setup, SCIP CSV conversion, import, git history import, analysis reports, and starts an interactive Relate server.
 
 Options:
   --keep-running     Keep Relate server running after script completes (manual exploration)
@@ -69,6 +71,7 @@ Environment variables (optional):
   TOOLS_DIRECTORY                          Directory where Relate is installed. Default: tools
   DATA_DIRECTORY                           Directory for database and state files. Default: data
   RUNTIME_DIRECTORY                        Directory for logs and runtime data. Default: runtime
+  REPORTS_DIRECTORY                        Directory for analysis CSV and chart output. Default: reports
   RELATE_VERSION                           Relate version to use. Default: 1.7.0
   RELATE_DATABASE                          Path to Relate database. Default: ${DATA_DIRECTORY}/relate-scip.db
   SOURCE_DIRECTORY                         Directory containing git repositories. Default: source
@@ -176,8 +179,35 @@ else
 fi
 echo ""
 
-# Step 4: Start Relate server
-echo "analyzeWithRelateExperimental: Step 4 — Starting Relate server..."
+# Step 4: Run cyclic dependency analysis (SCIP only; SCC skipped — GDS not available in Relate)
+echo "analyzeWithRelateExperimental: Step 4 — Running cyclic dependency analysis..."
+RELATE_BIN="${RELATE_BIN}" \
+RELATE_DATABASE="${RELATE_DATABASE}" \
+REPORTS_DIRECTORY="${REPORTS_DIRECTORY}" \
+    bash "${REPOSITORY_ROOT}/domains/relate-cyclic-dependencies/relateCyclicDependenciesCsv.sh"
+echo ""
+
+# Step 5: Run git history analysis (requires Step 3.7 to have imported git data)
+if [ -d "${SOURCE_DIRECTORY:-source}" ] && [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-full}" != "none" ]; then
+    echo "analyzeWithRelateExperimental: Step 5 — Running git history analysis..."
+    RELATE_BIN="${RELATE_BIN}" \
+    RELATE_DATABASE="${RELATE_DATABASE}" \
+    REPORTS_DIRECTORY="${REPORTS_DIRECTORY}" \
+        bash "${REPOSITORY_ROOT}/domains/relate-git-history/relateGitHistoryCsv.sh"
+    echo ""
+
+    # Step 6: Generate git history Python charts from the CSV files
+    echo "analyzeWithRelateExperimental: Step 6 — Generating git history charts..."
+    REPORTS_DIRECTORY="${REPORTS_DIRECTORY}" \
+        bash "${REPOSITORY_ROOT}/domains/relate-git-history/relateGitHistoryPython.sh"
+else
+    echo "analyzeWithRelateExperimental: Step 5 — Skipping git history analysis (no git data imported)."
+    echo "analyzeWithRelateExperimental: Step 6 — Skipping git history charts (no git data)."
+fi
+echo ""
+
+# Step 7: Start Relate server
+echo "analyzeWithRelateExperimental: Step 7 — Starting Relate server..."
 TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" \
 DATA_DIRECTORY="${DATA_DIRECTORY}" \
 RUNTIME_DIRECTORY="${RUNTIME_DIRECTORY}" \

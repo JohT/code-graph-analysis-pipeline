@@ -44,8 +44,10 @@ The script will:
 3. Convert SCIP indices to CSV
 4. Import CSV into Relate
 5. **Enrich the database** with structural nodes and relationships (Files, Modules, Artifacts)
-6. Start HTTP and Bolt servers
-7. Display connection credentials
+6. Import git history (if `source/` directory present)
+7. **Run analysis reports**: cyclic dependencies CSV, git history CSV, git history Python charts
+8. Start HTTP and Bolt servers
+9. Display connection credentials
 
 **Idempotent**: Running the script multiple times is fast—it skips conversion and import if the files/database already exist. Second runs typically complete in <0.2 seconds.
 
@@ -451,6 +453,96 @@ execute_cypher_on_backend() {
 - Implement structured logging (JSON events)
 - Coordinate with existing logging framework (if any)
 
+### Analysis Query Compatibility with Relate
+
+**How queries were evaluated:** The existing analysis domains (`git-history`, `cyclic-dependencies`) execute Cypher queries via `scripts/executeQueryFunctions.sh` → Neo4j HTTP API. The same queries can run against Relate via the `domains/relate-management/executeQueryFunctions.sh` Relate-aware wrapper.
+
+**git-to-graph schema vs CSV-imported schema (the gap):**
+
+The existing git history queries were written for the CSV-imported git log schema (or the jQAssistant plugin schema), not for the [git-to-graph](https://github.com/relatiedb/git-to-graph) extension that imports into Relate. Key differences:
+
+| Existing query expects | git-to-graph provides | Bridge |
+|---|---|---|
+| `:Git:Log:Commit` label | `:Commit` node | Added by existing `Add_Git_Log_Commit_Labels.cypher` |
+| `:Git:Log:File` label | `:File` node | Added by existing `Add_Git_Log_File_Labels.cypher` |
+| `:Git:Log:Author` label | `:Person` node | Added by existing `Add_Git_Log_Author_Labels.cypher` |
+| `commit.hash` property | `commit.sha` | Added by existing `Add_Git_Log_Commit_Labels.cypher` |
+| `commit.author` property | `(Person)-[:AUTHORED]->(Commit)` | Added by new `Add_Author_Property_to_Commits.cypher` |
+| `commit.date` property | `commit.authored_at` (ISO 8601) | Added by new `Add_Date_Property_to_Commits.cypher` |
+| `file.extension` property | derived from `file.name` | Added by new `Add_Extension_Property_to_Files.cypher` |
+| `file.relativePath` property | requires `repoPath` parameter | Added by new `Add_Repository_And_Has_File_Relationships.cypher` |
+| `file.updateCommitCount` | count of TOUCHED relationships | Added by new `Add_Update_Commit_Count_to_Files.cypher` |
+| `CONTAINS_CHANGED` relationship | `TOUCHED` relationship | Added by new `Add_Contains_Changed_Relationships.cypher` |
+| `CHANGED_TOGETHER_WITH` | `CO_CHANGED` pre-computed | Added by existing `Add_CHANGED_TOGETHER_WITH_Relationships.cypher` |
+| `HAS_FILE` + `:Git:Repository` | not in git-to-graph | Added by new `Add_Repository_And_Has_File_Relationships.cypher` |
+| `HAS_NEW_NAME` for renames | not in git-to-graph | Skipped (0-hop `*0..3` traversal returns self; transparent) |
+
+**Analysis query compatibility matrix (after all enrichments):**
+
+| Query file | Status | Notes |
+|---|---|---|
+| `List_git_files_with_commit_statistics_by_author_csv.cypher` | ✅ Works | `createdAt`/`lastModification` = 1970 (not in git-to-graph) |
+| `List_git_files_that_were_changed_together_with_another_file_csv.cypher` | ✅ Works | `coChangeRate` accurate after `updateCommitCount` enrichment |
+| `List_git_files_per_commit_distribution_csv.cypher` | ✅ Works | Full accuracy |
+| `List_pairwise_changed_files.cypher` | ✅ Works | Requires `extension` enrichment |
+| `List_pairwise_changed_files_with_dependencies.cypher` | ✅ Works | Returns empty if no File-level `DEPENDS_ON` exists |
+| `List_pairwise_changed_files_top_selected_metric.cypher` | ✅ Works | Requires `extension` enrichment |
+| `List_git_files_by_resolved_label_and_extension.cypher` | ✅ Works | `resolved` = always false (no `RESOLVES_TO` bridged) |
+| `Words_for_git_author_Wordcloud_with_frequency_csv.cypher` | ✅ Works | Full accuracy |
+| `List_git_file_directories_with_commit_statistics_csv.cypher` | ❌ Skipped | Uses `apoc.coll.toSet`, `apoc.coll.flatten`, `apoc.text.join` |
+| `List_ambiguous_git_files.cypher` | ❌ Skipped | Requires `RESOLVES_TO` relationships (not bridged) |
+| `List_unresolved_git_files.cypher` | ❌ Skipped | Requires `RESOLVES_TO` relationships (not bridged) |
+| `Cyclic_Dependencies_for_SCIP_Module.cypher` | ✅ Works | No APOC/GDS; pure pattern matching |
+| `Cyclic_Dependencies_Breakdown_for_SCIP_Module.cypher` | ✅ Works | No APOC/GDS |
+| `Cyclic_Dependencies_Breakdown_Backward_Only_for_SCIP_Module.cypher` | ✅ Works | No APOC/GDS |
+| `Cyclic_Dependencies_for_SCIP_Directory.cypher` | ✅ Works | No APOC/GDS |
+| `Cyclic_Dependencies_Breakdown_for_SCIP_Directory.cypher` | ✅ Works | No APOC/GDS |
+| `Cyclic_Dependencies_Breakdown_Backward_Only_for_SCIP_Directory.cypher` | ✅ Works | No APOC/GDS |
+| `Cyclic_Dependencies_between_SCIP_Artifacts_as_unwinded_List.cypher` | ✅ Works | No APOC/GDS |
+| SCC (Strongly Connected Components) | ❌ Skipped | Requires GDS (`gds.scc`) — not in Relate |
+
+### Enrichment-First Design for Query Compatibility
+
+**Key insight:** When a query uses a property or relationship that isn't available from the import tool (here: git-to-graph), **the right fix is an enrichment query that adds the missing data**, not a rewritten analysis query. Benefits:
+
+1. **Analysis queries stay unchanged** — no forks to maintain
+2. **Enrichments are explicit documentation** — the gap between schemas is captured as named Cypher files
+3. **Incremental bridging** — each enrichment can be added independently as needed
+
+**How this was applied:** The 6 new enrichment queries in `domains/relate-git-import/queries/enrichment/` bridge the gap between git-to-graph's native schema and the CSV-imported schema expected by the existing analysis queries. Zero new Cypher query files were needed in the analysis domains.
+
+### SCRIPTS_DIR Conflict: Why Existing Domain Scripts Can't Be Sourced Directly
+
+**Problem:** The existing `gitHistoryCsv.sh` and similar domain scripts source both their query execution functions AND utility functions through `SCRIPTS_DIR`:
+
+```bash
+# In gitHistoryCsv.sh
+SCRIPTS_DIR=${SCRIPTS_DIR:-"${GIT_HISTORY_SCRIPT_DIR}/../../scripts"}
+source "${SCRIPTS_DIR}/executeQueryFunctions.sh"       # query execution
+source "${SCRIPTS_DIR}/cleanupAfterReportGeneration.sh"  # utility
+```
+
+**To use Relate**, `executeQueryFunctions.sh` must be sourced from `domains/relate-management/` (not `scripts/`). But overriding `SCRIPTS_DIR` to `domains/relate-management/` breaks the cleanup function lookup (`cleanupAfterReportGeneration.sh` only exists in `scripts/`).
+
+**Solution:** New thin Relate-specific domain scripts that:
+1. Source `domains/relate-management/executeQueryFunctions.sh` **directly** (not via `SCRIPTS_DIR`)
+2. Source `scripts/cleanupAfterReportGeneration.sh` **directly** using `REPOSITORY_ROOT`
+
+This avoids the `SCRIPTS_DIR` conflict entirely. The `domains/relate-management/executeQueryFunctions.sh` auto-detects its own `SCRIPTS_DIR = domains/relate-management` via `${BASH_SOURCE[0]}`, so it correctly finds `detectRelateConfiguration.sh`.
+
+### Known Data Quality Gaps (Documented Limitations)
+
+These gaps are known and accepted for the PoC. They should be addressed in a production implementation:
+
+| Property/relationship | Gap | Impact |
+|---|---|---|
+| `file.createdAtEpoch` | Not in git-to-graph | `lastCreationDate` and `daysSinceLastCreation` default to 1970-01-01 |
+| `file.lastModificationAtEpoch` | Not in git-to-graph | `lastModificationDate` and `daysSinceLastModification` default to 1970-01-01 |
+| `file.deletedAt` | Not in git-to-graph | All files treated as active (not deleted) |
+| `RESOLVES_TO` relationship | Not bridged to SCIP | `resolved` always `false` in resolved-label query; ambiguous/unresolved queries return empty |
+| `CHANGED_TOGETHER_WITH` metrics | Only `updateCommitCount` bridged | `confidence`, `support`, `lift`, `Jaccard` are null in pairwise queries |
+| `changeType` on TOUCHED/CONTAINS_CHANGED | Not in git-to-graph | Cannot distinguish add/modify/delete/rename |
+
 ## Bridging to Real Implementation
 
 ### Quick Reference: POC-to-Production Checklist
@@ -463,6 +555,7 @@ execute_cypher_on_backend() {
 - [ ] **Performance**: Baseline query times, optimization targets
 - [ ] **Multi-database Support**: Enable N concurrent databases
 - [ ] **Cypher Compatibility Matrix**: Document version compatibility per backend
+- [ ] **Enrichment completeness**: Bridge remaining gaps (`createdAtEpoch`, `lastModificationAtEpoch`, `RESOLVES_TO`, `changeType`)
 
 ### Key Decisions Needed Before Production
 
@@ -471,9 +564,13 @@ execute_cypher_on_backend() {
 3. **Query versioning:** How to manage Cypher query evolution across versions?
 4. **Multi-backend:** Support Neo4j + Relate in parallel, or fork implementations?
 5. **Enrichment scope:** Which enrichment queries are truly backend-agnostic?
+6. **APOC replacements:** Replace APOC functions in directory stats query with Cypher 25 equivalents?
+7. **RESOLVES_TO bridging:** Automatically match git files to SCIP files by path for resolved/unresolved reporting?
 
 ## See Also
 
 - [domains/relate-scip-import/README.md](../relate-scip-import/README.md) — Import and enrichment architecture
 - [domains/relate-scip-import/enrichScipDataInRelate.sh](../relate-scip-import/enrichScipDataInRelate.sh) — Implementation reference (CLI-based)
 - [scripts/executeQueryFunctions.sh](../../scripts/executeQueryFunctions.sh) — Existing Neo4j query executor (to abstract)
+- [domains/relate-cyclic-dependencies/relateCyclicDependenciesCsv.sh](../relate-cyclic-dependencies/relateCyclicDependenciesCsv.sh) — PoC cyclic dependency analysis
+- [domains/relate-git-history/relateGitHistoryCsv.sh](../relate-git-history/relateGitHistoryCsv.sh) — PoC git history analysis

@@ -93,11 +93,16 @@ fi
 log_step "2" "Importing git repositories from ${SOURCE_DIRECTORY}..."
 
 repository_count=0
+repo_paths=()
+repo_names=()
 while IFS= read -r -d '' git_dir; do
     repository=$(dirname "${git_dir}")
     full_repository_path=$(cd "${repository}" && pwd -P)
+    repo_name=$(basename "${full_repository_path}")
     echo "importGitToRelate:   Importing repository: ${full_repository_path}"
     "${RELATE_BIN}" run git-to-graph "${full_repository_path}" -d "${RELATE_DATABASE}"
+    repo_paths+=("${full_repository_path}")
+    repo_names+=("${repo_name}")
     repository_count=$(( repository_count + 1 ))
 done < <(find -L "${SOURCE_DIRECTORY}" -type d -name ".git" -print0)
 
@@ -125,17 +130,51 @@ execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Git_Log_File_Labels
 log_step "4" "Creating CHANGED_TOGETHER_WITH from CO_CHANGED..."
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_CHANGED_TOGETHER_WITH_Relationships.cypher"
 
+# Step 5: Add additional compatibility properties so more existing git-history queries can run.
+# These bridge the gap between git-to-graph schema and the CSV-imported schema used by existing queries.
+log_step "5" "Adding compatibility properties for analysis queries..."
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Extension_Property_to_Files.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Author_Property_to_Commits.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Date_Property_to_Commits.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Contains_Changed_Relationships.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Update_Commit_Count_to_Files.cypher"
+
+# Step 6: Add Repository nodes, HAS_FILE relationships, and relativePath property per repository.
+# Requires the repository path and name as parameters so each repository gets its own node.
+# Note: Paths with spaces are not supported.
+log_step "6" "Adding Repository nodes and HAS_FILE relationships..."
+for i in "${!repo_paths[@]}"; do
+    echo "importGitToRelate:   Processing repository: ${repo_paths[$i]}"
+    execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Repository_And_Has_File_Relationships.cypher" \
+        "repoPath=${repo_paths[$i]}" "repoName=${repo_names[$i]}"
+done
+
+# Step 7: Create performance indexes on git history nodes.
+# Indexes are created after enrichment to ensure properties exist and schema is stable.
+# Uses queries adapted from domains/git-history/queries/enrichment/ for compatibility.
+log_step "7" "Creating performance indexes for git history queries..."
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/../indexing/Create_Git_Index_Commit_Hash.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/../indexing/Create_Git_Index_File_Properties.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/../indexing/Create_Git_Index_Commit_Author.cypher"
+
 echo ""
-echo "importGitToRelate: $(date +'%Y-%m-%dT%H:%M:%S%z') Git history import complete."
+echo "importGitToRelate: $(date +'%Y-%m-%dT%H:%M:%S%z') Git history import and indexing complete."
 echo ""
-echo "importGitToRelate: Schema bridging notes:"
-echo "importGitToRelate:   :Commit nodes have :Git:Log:Commit label added, sha copied to hash"
-echo "importGitToRelate:   :Person nodes have :Git:Log:Author label added"
-echo "importGitToRelate:   :File nodes have :Git:Log:File label added, path copied to fileName"
-echo "importGitToRelate:   CO_CHANGED relationships bridged to CHANGED_TOGETHER_WITH (updateCommitCount only)"
+echo "importGitToRelate: Schema bridging summary:"
+echo "importGitToRelate:   :Commit nodes: :Git:Log:Commit label, sha→hash, authored_at→date, author from Person"
+echo "importGitToRelate:   :Person nodes: :Git:Log:Author label"
+echo "importGitToRelate:   :File nodes: :Git:Log:File label, path→fileName, relativePath set, extension derived"
+echo "importGitToRelate:   TOUCHED bridged to CONTAINS_CHANGED; CO_CHANGED bridged to CHANGED_TOGETHER_WITH"
+echo "importGitToRelate:   :Git:Repository node with HAS_FILE relationships created per repository"
 echo ""
-echo "importGitToRelate: Properties NOT available from git-to-graph (stumbling stones for full query reuse):"
+echo "importGitToRelate: Properties NOT bridged (gaps for full query reuse):"
 echo "importGitToRelate:   Commit: parent, message, timestamp_unix, isManualCommit, isMergeCommit"
-echo "importGitToRelate:   File: repositoryPath, deletedAt, createdAtEpoch, updateCommitCount"
+echo "importGitToRelate:   File: deletedAt, createdAtEpoch, lastModificationAtEpoch (all null → dates default to 1970-01-01)"
 echo "importGitToRelate:   Relationship: changeType (A/M/D/R/C) on TOUCHED/CONTAINS_CHANGED"
 echo "importGitToRelate:   CHANGED_TOGETHER_WITH: confidence, support, lift, Jaccard metrics not bridged"
+echo ""
+echo "importGitToRelate: Performance indexes created:"
+echo "importGitToRelate:   INDEX_COMMIT_HASH on :Commit(hash)"
+echo "importGitToRelate:   INDEX_FILE_NAME on :File(fileName)"
+echo "importGitToRelate:   INDEX_FILE_RELATIVE_PATH on :File(relativePath)"
+echo "importGitToRelate:   INDEX_COMMIT_AUTHOR on :Commit(author)"

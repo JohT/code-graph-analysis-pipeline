@@ -95,6 +95,8 @@ execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Set_SCIP_Artifac
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Set_SCIP_Artifact_Project_Name.cypher"
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Set_SCIP_Module_Project_Name.cypher"
 execute_cypher_summarized "${SCIP_INDEX_QUERIES_DIR}/enrichment/Set_SCIP_File_Project_Name.cypher"
+# Relate-specific: Set missing fileName property on File nodes (required for cyclic-dependencies analysis)
+execute_cypher_summarized "${RELATE_ENRICHMENT_QUERIES_DIR}/Set_SCIP_File_Name_Properties.cypher"
 
 # Step 6: Enrich edges with dependency statistics
 log_step "6" "Computing dependency statistics..."
