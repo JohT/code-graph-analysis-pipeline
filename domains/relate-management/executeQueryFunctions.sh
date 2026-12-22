@@ -82,7 +82,8 @@ _execute_cypher_relate() {
     query=$(cat "${cypherFileName}")
     
     # Build relate command with database flag
-    local relate_cmd=("${RELATE_BIN}" "query" "-d" "${RELATE_DATABASE}" "--csv")
+    # --max-rows 0: disable default row limit (100) so queries with LIMIT are not prematurely truncated
+    local relate_cmd=("${RELATE_BIN}" "query" "-d" "${RELATE_DATABASE}" "--csv" "--max-rows" "0")
     
     # Add query parameters if provided (key=value arguments after the filename)
     shift

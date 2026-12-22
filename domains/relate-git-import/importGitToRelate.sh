@@ -136,6 +136,7 @@ log_step "5" "Adding compatibility properties for analysis queries..."
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Extension_Property_to_Files.cypher"
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Author_Property_to_Commits.cypher"
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Date_Property_to_Commits.cypher"
+execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_File_Date_Properties.cypher"
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Contains_Changed_Relationships.cypher"
 execute_cypher_summarized "${GIT_ENRICHMENT_QUERIES_DIR}/Add_Update_Commit_Count_to_Files.cypher"
 

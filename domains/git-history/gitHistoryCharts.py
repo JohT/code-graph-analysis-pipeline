@@ -230,7 +230,7 @@ def add_parent_directory_column(input_dataframe: pd.DataFrame, directory_column:
 
 
 def collect_as_array(values: pd.Series):
-    return np.asanyarray(values.to_list())
+    return values.to_list()
 
 
 def second_entry(values: pd.Series):
@@ -245,7 +245,7 @@ def _to_array(value) -> list:
 
 
 def get_flattened_unique_values(values: pd.Series):
-    return np.unique(np.concatenate([_to_array(v) for v in values.to_list()]))
+    return list(np.unique(np.concatenate([_to_array(v) for v in values.to_list()])))
 
 
 def count_unique_aggregated_values(values: pd.Series):
@@ -335,8 +335,11 @@ def prepare_directory_commit_statistics(commit_statistics_data: pd.DataFrame) ->
     else:
         # Full / plugin mode: need to deduplicate and group
         # Full / plugin mode: deduplicate commit hashes across file rows in the same directory
+        def agg_unique_filepaths(values: pd.Series) -> list:
+            return list(np.unique(values.to_list()))
+
         author_aggregation = dict(
-            filePaths=pd.NamedAgg(column="filePath", aggfunc=np.unique),
+            filePaths=pd.NamedAgg(column="filePath", aggfunc=agg_unique_filepaths),
             firstFile=pd.NamedAgg(column="filePath", aggfunc="first"),
             fileExtensions=pd.NamedAgg(column="fileExtension", aggfunc=collect_as_array),
             commitHashes=pd.NamedAgg(column="commitHashes", aggfunc=get_flattened_unique_values),
@@ -752,11 +755,8 @@ def generate_files_per_commit_bar_chart(
 def add_file_extension_rank_column(data_frame: pd.DataFrame, column_name: str) -> pd.DataFrame:
     if column_name + "_rank" in data_frame.columns:
         return data_frame
-    data_frame[f"{column_name}ExtensionRank"] = (
-        data_frame.groupby("fileExtensionPair", observed=False)[column_name]
-        .rank(ascending=False, method="dense")
-        .astype(int)
-    )
+    ranks = data_frame.groupby("fileExtensionPair", observed=False)[column_name].rank(ascending=False, method="dense")
+    data_frame[f"{column_name}ExtensionRank"] = ranks.fillna(0).astype(int)
     return data_frame
 
 
@@ -774,6 +774,13 @@ def plot_histogram_of_pairwise_changed_files(
     if data_to_plot.empty:
         print("No data to plot")
         return
+    
+    # Skip if the x-axis column has no valid data (all NaN)
+    if data_to_plot[x_axis_column].isna().all():
+        if verbose:
+            print(f"{SCRIPT_NAME}: Skipping histogram '{output_file_name}' — column '{x_axis_column}' has no data")
+        return
+    
     if top_pairwise_changed_file_extensions.size != sub_plot_rows * sub_plot_columns:
         raise ValueError(
             f"Number of top pairwise changed file extensions ({top_pairwise_changed_file_extensions.size}) "
@@ -856,10 +863,15 @@ def generate_pairwise_histograms(
     top_pairwise_changed_file_extensions = top_pairwise_changed_file_extensions_data["fileExtensionPair"]
     pairwise_changed_git_files = pairwise_changed_git_files[pairwise_changed_git_files["fileExtensionPair"].isin(top_pairwise_changed_file_extensions)]
 
-    pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitCount")
-    pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitMinConfidence")
-    pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitJaccardSimilarity")
-    pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitLift")
+    # Only add rank columns for columns that have data
+    if not pairwise_changed_git_files["updateCommitCount"].isna().all():
+        pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitCount")
+    if not pairwise_changed_git_files["updateCommitMinConfidence"].isna().all():
+        pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitMinConfidence")
+    if not pairwise_changed_git_files["updateCommitJaccardSimilarity"].isna().all():
+        pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitJaccardSimilarity")
+    if not pairwise_changed_git_files["updateCommitLift"].isna().all():
+        pairwise_changed_git_files = add_file_extension_rank_column(pairwise_changed_git_files, "updateCommitLift")
 
     plot_histogram_of_pairwise_changed_files(
         data_to_plot=pairwise_changed_git_files,
