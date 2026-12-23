@@ -1,4 +1,7 @@
 // List git files with commit statistics per author. Uses the CSV-imported git log schema (Git:Log:Commit, Git:Log:File). Requires "Set_git_log_file_dates.cypher".
+// Note: No LIMIT — this query feeds gitHistoryCharts.py which needs all file-author pairs to compute
+// correct per-directory statistics (e.g. author count distribution). The markdown summary uses a separate
+// query with its own LIMIT for display purposes.
 
  MATCH (git_file:Git:Log:File)
  WHERE git_file.deletedAt IS NULL
@@ -23,4 +26,3 @@ RETURN git_repository.name + '/' + coalesce(git_file.relativePath, git_file.file
       ,duration.inDays(max(fileLastModificationAtTimestamp), datetime()).days AS daysSinceLastModification
       ,max(git_commit.hash)                                  AS maxCommitSha
 ORDER BY commitCount DESCENDING, filePath ASCENDING
-LIMIT 1000

@@ -1,4 +1,6 @@
 // List git files with commit statistics per author. Uses the aggregated git log schema (Git:Log:Author, Git:Log:ChangeSpan, Git:Log:File). Dates are approximated to the first day of the earliest and latest change span month.
+// Note: No LIMIT — this query feeds gitHistoryCharts.py which needs all file-author pairs to compute
+// correct per-directory statistics. The markdown summary uses a separate query with its own LIMIT.
 
 MATCH (git_author:Git:Log:Author)-[:AUTHORED]->(git_change_span:Git:Log:ChangeSpan)-[rel:CONTAINS_CHANGED]->(git_file:Git:Log:File)
  WITH git_file
@@ -26,4 +28,3 @@ RETURN git_repository.name + '/' + git_file.fileName                    AS fileP
       ,duration.inDays(lastChangeDateApprox,  date()).days              AS daysSinceLastModification
       ,''                                                               AS maxCommitSha
  ORDER BY commitCount DESCENDING, filePath ASCENDING
- LIMIT 1000
