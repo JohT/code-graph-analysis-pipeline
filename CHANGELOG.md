@@ -2,6 +2,20 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.6 - Fix git history chart computation with large datasets
+
+### 🐛 Bug Fixes
+
+* **Fix git history chart computation** - Removed LIMIT 1000 from commit statistics, co-change, and pairwise file queries used by chart generation. Charts now compute accurate statistics across all file relationships instead of only the most-committed files. Display CSVs remain limited to 1,000 rows for report size. by @JohT in commits 1f03aed1e, 93a95224
+
+### 🚀 Improvements
+
+* **Temporary report file management** - Report generation now cleanly separates temporary data files (unlimited _all.csv variants) from final reports. Temporary files stored separately and auto-cleaned after analysis. by @JohT in commit b12effba9
+
+### 🔧 Other Changes
+
+* Updated @hpcc-js/wasm-graphviz-cli to v1.12.2 (dependency update)
+
 ## v6.0.5 - Fix SVG minification for large dependency graphs
 
 ### 🐛 Bug Fixes
