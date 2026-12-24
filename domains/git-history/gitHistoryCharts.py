@@ -979,8 +979,8 @@ def main() -> None:
             git_files_with_commit_statistics, git_file_authors, git_file_extensions, report_directory, verbose
         )
 
-        # Co-change treemaps require the files-changed-together CSV
-        cochange_data = load_csv(report_directory, "List_git_files_that_were_changed_together_with_another_file.csv", verbose)
+        # Co-change treemaps require the files-changed-together CSV (unlimited — derived display CSV is head-truncated)
+        cochange_data = load_csv(params.temp_csv_directory, "List_git_files_that_were_changed_together_with_another_file_all.csv", verbose)
         if not cochange_data.empty:
             print(f"{SCRIPT_NAME}: Generating co-change treemaps...")
             generate_cochange_treemaps(git_files_with_commit_statistics, cochange_data, report_directory, verbose)
@@ -991,8 +991,8 @@ def main() -> None:
         print(f"{SCRIPT_NAME}: Generating files-per-commit bar chart...")
         generate_files_per_commit_bar_chart(git_file_count_per_commit, report_directory, verbose)
 
-    # Pairwise histograms use the full pairwise changed files list (same as the original notebook)
-    pairwise_changed_git_files = load_csv(report_directory, "List_pairwise_changed_files.csv", verbose)
+    # Pairwise histograms use the full pairwise changed files list (unlimited — derived display CSV is head-truncated)
+    pairwise_changed_git_files = load_csv(params.temp_csv_directory, "List_pairwise_changed_files_all.csv", verbose)
     if not pairwise_changed_git_files.empty:
         print(f"{SCRIPT_NAME}: Generating pairwise changed files histograms...")
         generate_pairwise_histograms(pairwise_changed_git_files, report_directory, verbose)

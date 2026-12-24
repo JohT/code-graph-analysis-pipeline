@@ -1,4 +1,6 @@
-// List git files that were frequently changed with another file in aggregated mode. Top 1000 by co-change frequency. Uses Git:Log:File nodes with CHANGED_TOGETHER_WITH relationships. Requires "Add_CHANGED_TOGETHER_WITH_relationships_to_aggregated_git_files.cypher".
+// List git files that were frequently changed with another file in aggregated mode. Uses Git:Log:File nodes with CHANGED_TOGETHER_WITH relationships. Requires "Add_CHANGED_TOGETHER_WITH_relationships_to_aggregated_git_files.cypher".
+// Note: No LIMIT — this query feeds gitHistoryCharts.py which needs all file pairs to compute
+// correct co-change aggregations. The markdown summary uses a separate query with its own LIMIT.
 
 // Start with relationships and aggregate before matching repository
 MATCH (firstGitLogFile:Git:Log:File)-[gitChange:CHANGED_TOGETHER_WITH]-(secondGitLogFile:Git:Log:File)
@@ -19,4 +21,3 @@ WITH gitRepository.name + '/' + firstGitLogFile.fileName AS filePath
 ,CASE WHEN fileUpdateCount > 0 THEN toFloat(commitCount) / fileUpdateCount ELSE 0.0 END AS coChangeRate
 RETURN filePath, commitCount, coChangeRate, maxLift, avgLift
 ORDER BY commitCount DESC
-LIMIT 1000

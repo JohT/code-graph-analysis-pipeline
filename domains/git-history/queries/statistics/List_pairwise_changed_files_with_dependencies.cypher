@@ -1,4 +1,5 @@
 // List pair of files that were changed together and that have a declared dependency between each other. Requires Add_CHANGED_TOGETHER_WITH_relationships_to_git_files.cypher and Add_CHANGED_TOGETHER_WITH_relationships_to_code_files.cypher to run first.
+// Note: No LIMIT — this query feeds gitHistoryCharts.py analysis (edge case for demonstrating dependencies with pairwise changes).
 
 MATCH (firstCodeFile:File)-[dependency:DEPENDS_ON]->(secondCodeFile:File)
 MATCH (firstCodeFile)-[pairwiseChange:CHANGED_TOGETHER_WITH]-(secondCodeFile)
@@ -22,4 +23,3 @@ RETURN dependencyWeight
       // ,count(*)                    AS occurrences
       // ,collect(firstFileName + ' -> ' + secondFileName)[0..3] AS examples
 ORDER BY dependencyWeight, commitCount
-LIMIT 1000

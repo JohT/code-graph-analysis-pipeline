@@ -69,6 +69,11 @@ head -n 1001 "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_with_commit_statistic
     > "${FULL_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author.csv"
 
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_together_with_another_file${CSV_QUERY_SUFFIX}.cypher" \
+    > "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_that_were_changed_together_with_another_file_all.csv"
+
+# Derive a display-sized CSV (header + 1000 rows) for use in reports.
+# gitHistoryCharts.py reads _all.csv to get the full dataset needed for correct co-change aggregations.
+head -n 1001 "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_that_were_changed_together_with_another_file_all.csv" \
     > "${FULL_REPORT_DIRECTORY}/List_git_files_that_were_changed_together_with_another_file.csv"
 
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_file_directories_with_commit_statistics${CSV_QUERY_SUFFIX}.cypher" \
@@ -82,6 +87,11 @@ execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_files_per_commit_distribution$
 # ── Pairwise changed files ────────────────────────────────────────────────────
 
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_pairwise_changed_files.cypher" \
+    > "${TEMPORARY_REPORT_DIRECTORY}/List_pairwise_changed_files_all.csv"
+
+# Derive a display-sized CSV (header + 1000 rows) for use in reports.
+# gitHistoryCharts.py reads _all.csv to get the full dataset needed for correct pairwise change analysis.
+head -n 1001 "${TEMPORARY_REPORT_DIRECTORY}/List_pairwise_changed_files_all.csv" \
     > "${FULL_REPORT_DIRECTORY}/List_pairwise_changed_files.csv"
 
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_pairwise_changed_files_with_dependencies.cypher" \
