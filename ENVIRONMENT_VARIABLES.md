@@ -26,6 +26,7 @@ CYCLIC_DEPENDENCIES_CYPHER_DIR | ${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/queries |
 CONNECTED_COMPONENTS_CYPHER_DIR | ${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/../../cypher/Connected_Components | 
 EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR | ${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/queries | 
 EXTERNAL_DEPENDENCIES_SUMMARY_DIR | ${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/summary | Contains everything (scripts, queries, templates) to create the Markdown summary report for external dependencies
+TEMPORARY_REPORTS_DIRECTORY | temp | 
 IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT | plugin | 
 GIT_HISTORY_SUMMARY_DIR | ${GIT_HISTORY_SCRIPT_DIR}/summary | Contains everything (scripts, templates) to create the Markdown summary report
 SOURCE_DIRECTORY | source | Get the source repository directory (defaults to "source")
