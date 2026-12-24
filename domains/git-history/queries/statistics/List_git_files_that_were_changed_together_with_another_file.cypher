@@ -1,4 +1,6 @@
-// List git files that where frequently changed with another file. Top 1000 by co-change frequency. Requires "Add_CHANGED_TOGETHER_WITH_relationships_to_git_files".
+// List git files that where frequently changed with another file. Requires "Add_CHANGED_TOGETHER_WITH_relationships_to_git_files".
+// Note: No LIMIT — this query feeds gitHistoryCharts.py which needs all file pairs to compute
+// correct co-change aggregations. The markdown summary uses a separate query with its own LIMIT.
 
 // Start with relationships and aggregate before matching repository
 MATCH (firstGitFile:Git:File)-[gitChange:CHANGED_TOGETHER_WITH]-(secondGitFile:Git:File)
@@ -19,4 +21,3 @@ WITH gitRepository.name + '/' + coalesce(firstGitFile.relativePath, firstGitFile
 ,CASE WHEN fileUpdateCount > 0 THEN toFloat(commitCount) / fileUpdateCount ELSE 0.0 END AS coChangeRate
 RETURN filePath, commitCount, coChangeRate, maxLift, avgLift
 ORDER BY commitCount DESC
-LIMIT 1000
