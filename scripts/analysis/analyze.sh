@@ -65,6 +65,7 @@ SETTINGS_PROFILE_SCRIPTS_DIRECTORY=${SETTINGS_PROFILE_SCRIPTS_DIRECTORY:-"profil
 ARTIFACTS_DIRECTORY=${ARTIFACTS_DIRECTORY:-"artifacts"} # Working directory containing the artifacts to be analyzed
 SOURCE_DIRECTORY=${SOURCE_DIRECTORY:-"source"}
 INDICES_DIRECTORY=${INDICES_DIRECTORY:-"indices"} # Working directory containing *.scip.json index files for SCIP-based analysis
+TEMPORARY_REPORTS_DIRECTORY=${TEMPORARY_REPORTS_DIRECTORY:-"temp"} # Working directory for temporary report files (e.g., unlimited _all.csv files) that are not persisted after analysis
 LOG_GROUP_START=${LOG_GROUP_START:-"::group::"} # Prefix to start a log group. Defaults to GitHub Actions log group start command.
 LOG_GROUP_END=${LOG_GROUP_END:-"::endgroup::"} # Prefix to end a log group. Defaults to GitHub Actions log group end command.
 
@@ -98,6 +99,7 @@ usage() {
   echo "Environment variables (optional, overrideable):"
   echo "  REPORTS_SCRIPTS_DIRECTORY, REPORT_COMPILATIONS_SCRIPTS_DIRECTORY, SETTINGS_PROFILE_SCRIPTS_DIRECTORY"
   echo "  ARTIFACTS_DIRECTORY, SOURCE_DIRECTORY, INDICES_DIRECTORY (default: indices — must contain only *.scip.json files)"
+  echo "  TEMPORARY_REPORTS_DIRECTORY (default: temp — working directory for temporary report files, cleaned up after analysis)"
   echo "  LOG_GROUP_START, LOG_GROUP_END"
   echo ""
   echo "Examples:"
@@ -348,8 +350,10 @@ fi
 export ANALYSIS_DOMAINS_TO_SKIP="${resolvedExcludedDomains}"
 export ANALYSIS_DOMAIN
 export INDICES_DIRECTORY
+export TEMPORARY_REPORTS_DIRECTORY
 echo "analyze: ANALYSIS_DOMAINS_TO_SKIP=${ANALYSIS_DOMAINS_TO_SKIP}"
 echo "analyze: INDICES_DIRECTORY=${INDICES_DIRECTORY}"
+echo "analyze: TEMPORARY_REPORTS_DIRECTORY=${TEMPORARY_REPORTS_DIRECTORY}"
 
 # Assure that there is a report compilation script for the given report argument.
 REPORT_COMPILATION_SCRIPT="${SCRIPTS_DIR}/${REPORTS_SCRIPTS_DIRECTORY}/${REPORT_COMPILATIONS_SCRIPTS_DIRECTORY}/${analysisReportCompilation}Reports.sh"
@@ -454,6 +458,16 @@ fi
 # Create Reports
 #########################
 source "${REPORT_COMPILATION_SCRIPT}"
+
+# Cleanup temporary report files
+echo "${LOG_GROUP_START}Cleanup Temporary Reports"
+if [ -d "${TEMPORARY_REPORTS_DIRECTORY}" ]; then
+    echo "analyze: Removing temporary reports directory: ${TEMPORARY_REPORTS_DIRECTORY}"
+    rm -rf "${TEMPORARY_REPORTS_DIRECTORY}"
+else
+    echo "analyze: Temporary reports directory not found (no temporary files were created)."
+fi
+echo "${LOG_GROUP_END}"
 
 # Stop Neo4j at the end (unless --keep-running is set)
 echo "${LOG_GROUP_START}Finishing Analysis"

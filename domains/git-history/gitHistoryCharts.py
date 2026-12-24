@@ -65,14 +65,16 @@ PLOTLY_TREEMAP_MARKER_BASE_COLORSCALE = dict(
 # ── Parameters ────────────────────────────────────────────────────────────────
 
 class Parameters:
-    def __init__(self, report_directory: str, verbose: bool) -> None:
+    def __init__(self, report_directory: str, temp_csv_directory: str, verbose: bool) -> None:
         self.report_directory = report_directory
+        self.temp_csv_directory = temp_csv_directory if temp_csv_directory else report_directory
         self.verbose = verbose
 
     def __repr__(self) -> str:
         return (
             f"Parameters("
             f"report_directory={self.report_directory!r}, "
+            f"temp_csv_directory={self.temp_csv_directory!r}, "
             f"verbose={self.verbose})"
         )
 
@@ -102,6 +104,12 @@ def parse_parameters() -> Parameters:
         help="Path to the report directory containing CSV files from gitHistoryCsv.sh",
     )
     parser.add_argument(
+        "--temp_csv_directory",
+        type=str,
+        default="",
+        help="Path to the temporary directory containing the _all.csv data files (optional; defaults to report_directory)",
+    )
+    parser.add_argument(
         "--verbose",
         action="store_true",
         default=False,
@@ -110,6 +118,7 @@ def parse_parameters() -> Parameters:
     args = parser.parse_args()
     return Parameters(
         report_directory=args.report_directory,
+        temp_csv_directory=args.temp_csv_directory,
         verbose=args.verbose,
     )
 
@@ -953,8 +962,8 @@ def main() -> None:
 
     print(f"{SCRIPT_NAME}: Generating charts in {report_directory}")
 
-    # Load commit statistics CSV (primary data source)
-    commit_statistics = load_csv(report_directory, "List_git_files_with_commit_statistics_by_author.csv", verbose)
+    # Load commit statistics CSV (primary data source, unlimited — derived display CSV is head-truncated)
+    commit_statistics = load_csv(params.temp_csv_directory, "List_git_files_with_commit_statistics_by_author_all.csv", verbose)
     if commit_statistics.empty:
         print(f"{SCRIPT_NAME}: Primary CSV not found or empty — no git data, skipping chart generation.")
         sys.exit(0)

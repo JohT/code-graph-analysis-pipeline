@@ -18,6 +18,7 @@ set -o errexit -o pipefail
 
 # Overrideable Constants (defaults also defined in sub scripts)
 REPORTS_DIRECTORY=${REPORTS_DIRECTORY:-"reports"}
+TEMPORARY_REPORTS_DIRECTORY=${TEMPORARY_REPORTS_DIRECTORY:-"temp"}
 IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-"plugin"}
 
 ## Get this "domains/git-history" directory if not already set
@@ -56,7 +57,15 @@ fi
 
 # ── Detailed file commit statistics ──────────────────────────────────────────
 
+TEMPORARY_REPORT_DIRECTORY="${TEMPORARY_REPORTS_DIRECTORY}/${REPORT_NAME}"
+mkdir -p "${TEMPORARY_REPORT_DIRECTORY}"
+
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_files_with_commit_statistics_by_author${CSV_QUERY_SUFFIX}.cypher" \
+    > "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author_all.csv"
+
+# Derive a display-sized CSV (header + 1000 rows) for use in reports and markdown links.
+# gitHistoryCharts.py reads _all.csv to get the full dataset needed for correct chart computation.
+head -n 1001 "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author_all.csv" \
     > "${FULL_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author.csv"
 
 execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_together_with_another_file${CSV_QUERY_SUFFIX}.cypher" \

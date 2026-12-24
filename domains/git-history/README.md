@@ -134,7 +134,8 @@ All output is written to `reports/git-history/` relative to the working director
 
 | File | Description |
 | ---- | ----------- |
-| `List_git_files_with_commit_statistics_by_author.csv` | Per-file commit statistics by author |
+| `List_git_files_with_commit_statistics_by_author_all.csv` | Per-file commit statistics by author — full dataset, used by chart generation |
+| `List_git_files_with_commit_statistics_by_author.csv` | Per-file commit statistics by author — display subset (top 1,000 rows) |
 | `List_git_files_that_were_changed_together_with_another_file.csv` | Files with co-change partners |
 | `List_git_file_directories_with_commit_statistics.csv` | Directory-level commit statistics |
 | `List_git_files_per_commit_distribution.csv` | Distribution of changed file counts per commit |

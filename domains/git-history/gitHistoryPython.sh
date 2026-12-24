@@ -18,6 +18,7 @@ set -o errexit -o pipefail
 
 # Overrideable Constants (defaults also defined in sub scripts)
 REPORTS_DIRECTORY=${REPORTS_DIRECTORY:-"reports"}
+TEMPORARY_REPORTS_DIRECTORY=${TEMPORARY_REPORTS_DIRECTORY:-"temp"}
 
 ## Get this "domains/git-history" directory if not already set
 # Even if $BASH_SOURCE is made for Bourne-like shells it is also supported by others and therefore here the preferred solution.
@@ -61,11 +62,14 @@ echo "gitHistoryPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Starting git history char
 # Report directory
 REPORT_NAME="git-history"
 FULL_REPORT_DIRECTORY="${REPORTS_DIRECTORY}/${REPORT_NAME}"
+TEMPORARY_REPORT_DIRECTORY="${TEMPORARY_REPORTS_DIRECTORY}/${REPORT_NAME}"
 mkdir -p "${FULL_REPORT_DIRECTORY}"
 
 # If the primary CSV is missing, generate CSVs now so this report type is self-contained.
 # When running '--report All', CsvReports.sh already ran, so this is a no-op in that case.
-PRIMARY_CSV="${FULL_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author.csv"
+# gitHistoryCharts.py reads _all.csv (unlimited) for correct chart computation; the display
+# CSV (without _all suffix) is a head-truncated copy for reports and markdown links.
+PRIMARY_CSV="${TEMPORARY_REPORT_DIRECTORY}/List_git_files_with_commit_statistics_by_author_all.csv"
 if [ ! -f "${PRIMARY_CSV}" ]; then
     echo "gitHistoryPython: Primary CSV not found — running gitHistoryCsv.sh first to generate CSV data."
     source "${GIT_HISTORY_SCRIPT_DIR}/gitHistoryCsv.sh"
@@ -73,6 +77,7 @@ fi
 
 time python "${GIT_HISTORY_SCRIPT_DIR}/gitHistoryCharts.py" \
     --report_directory "${FULL_REPORT_DIRECTORY}" \
+    --temp_csv_directory "${TEMPORARY_REPORT_DIRECTORY}" \
     ${verboseMode}
 
 # Clean-up after report generation. Empty reports will be deleted.

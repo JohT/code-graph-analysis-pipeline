@@ -1,4 +1,7 @@
-// List git files with commit statistics
+// List git files with commit statistics. Uses the git plugin schema (Git&Commit, Git&File).
+// Note: No LIMIT — this query feeds gitHistoryCharts.py which needs all file-author pairs to compute
+// correct per-directory statistics (e.g. author count distribution for NumberOfDistinctCommitAuthorsLowFocus).
+// The display CSV is derived via head truncation in gitHistoryCsv.sh; markdown uses limit_markdown_table.
 
  MATCH (git_file:File&Git&!Repository)
  WHERE git_file.deletedAt IS NULL // filter out deleted files
@@ -23,4 +26,3 @@ RETURN git_repository.name + '/' + git_file.relativePath AS filePath
       ,duration.inDays(max(fileLastModificationAtTimestamp), datetime()).days AS daysSinceLastModification
       ,max(git_commit.sha)                               AS maxCommitSha
 ORDER BY commitCount DESCENDING, filePath ASCENDING
-LIMIT 1000
