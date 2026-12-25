@@ -131,6 +131,15 @@ def parse_parameters() -> Parameters:
 
 def connect_to_neo4j(uri: str) -> Driver:
     """Create and verify a Neo4j driver connection."""
+    graph_database = os.environ.get("GRAPH_DATABASE", "Neo4j")
+    if graph_database != "Neo4j":
+        # Minimum Feedback Arc Set requires SCC community IDs computed by GDS,
+        # which Relate does not support. The calling shell script exits early for Relate.
+        raise EnvironmentError(
+            f"Minimum Feedback Arc Set reports require GDS for SCC computation, "
+            f"which is not available with {graph_database}."
+        )
+
     password = os.environ.get("NEO4J_INITIAL_PASSWORD")
     if not password:
         raise EnvironmentError("NEO4J_INITIAL_PASSWORD environment variable is not set.")

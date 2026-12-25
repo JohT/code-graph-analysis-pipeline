@@ -49,9 +49,6 @@ time source "${SCRIPTS_DIR}/activateUvEnvironment.sh"
 
 echo "${LOG_GROUP_END}";
 
-# Run all Python report scripts (filename ending with Python.sh or Python.py) in the REPORTS_SCRIPT_DIR and DOMAINS_DIRECTORY directories.
-# When a specific analysis domain is selected, only run reports for that domain's directory.
-# Otherwise, run reports from both the general reports directory and all domains.
 if [ -n "${ANALYSIS_DOMAIN}" ]; then
     # Skip if the selected domain is also in the exclusion list
     if [[ ",${ANALYSIS_DOMAINS_TO_SKIP:-}," == *",${ANALYSIS_DOMAIN},"* ]]; then

@@ -120,6 +120,11 @@ verifyDataReadyForProjection() {
 # - dependencies_projection=...
 #   Name prefix for the in-memory projection name for dependencies. Example: "type-centrality"
 projectionExists() {
+    # GDS (Graph Data Science) is not available on Relate — projections are never created there.
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        false
+        return
+    fi
     local verificationResult
     verificationResult=$( execute_cypher "${PROJECTION_CYPHER_DIR}/Dependencies_0_Check_Projection_Exists.cypher" "${@}")
     if is_csv_column_greater_zero "${verificationResult}" "projectionCount"; then
@@ -146,6 +151,11 @@ projectionExists() {
 # - dependencies_projection_language=...
 #   Optional name of the associated programming language for logging details. Default: "Java". Example: "Typescript"
 createDirectedDependencyProjection() {
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        local projectionName; projectionName=$(extractQueryParameter "dependencies_projection" "${@}")
+        echo "projectionFunctions: Skipping GDS projection '${projectionName}' (not supported with Relate)."
+        return 1
+    fi
     logProjectionCreationStart "${@}"
 
     projectionCheckResult=$( execute_cypher_http_number_of_lines_in_result "${PROJECTION_CYPHER_DIR}/Dependencies_0_Check_Projectable.cypher" "${@}" )
@@ -187,6 +197,11 @@ createDirectedDependencyProjection() {
 # - dependencies_projection_language=...
 #   Optional name of the associated programming language for logging details. Default: "Java". Example: "Typescript"
 createUndirectedDependencyProjection() {
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        local projectionName; projectionName=$(extractQueryParameter "dependencies_projection" "${@}")
+        echo "projectionFunctions: Skipping GDS projection '${projectionName}' (not supported with Relate)."
+        return 1
+    fi
     logProjectionCreationStart "${@}"
 
     projectionCheckResult=$( execute_cypher_http_number_of_lines_in_result "${PROJECTION_CYPHER_DIR}/Dependencies_0_Check_Projectable.cypher" "${@}" )
@@ -257,6 +272,11 @@ createUndirectedJavaTypeDependencyProjection() {
 # - dependencies_projection_language=...
 #   Optional name of the associated programming language for logging details. Default: "Java". Example: "Typescript"
 createDirectedJavaMethodDependencyProjection() {
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        local projectionName; projectionName=$(extractQueryParameter "dependencies_projection" "${@}")
+        echo "projectionFunctions: Skipping GDS projection '${projectionName}' (not supported with Relate)."
+        return 1
+    fi
     logProjectionCreationStart "${@}"
 
     execute_cypher "${PROJECTION_CYPHER_DIR}/Dependencies_2_Delete_Subgraph.cypher" "${@}" >/dev/null

@@ -194,5 +194,11 @@ echo "${icon} SCIP semantic index import dependencies (for ./analyze.sh --domain
 checkOptionalCommand "scip" "SCIP CLI tool (https://github.com/scip-code/scip/releases) for converting SCIP indices"
 checkOptionalCommand "mlr" "Miller (https://github.com/johnkerl/miller) for CSV processing with complex filtering — install via installMiller.sh in scip-index-import domain"
 
+# Check optional dependency for Relate graph database
+icon=$(oneOf "relate")
+echo ""
+echo "${icon} Relate graph database dependencies (for ./analyze.sh --graph-database Relate):"
+checkOptionalCommand "relate" "Relate CLI tool (https://relatedb.ai) for running analysis with Relate — installed automatically by domains/relate-management/setupRelate.sh"
+
 echo "--------------------------------"
 echo ""

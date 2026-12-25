@@ -40,7 +40,8 @@ digraph ScriptDependencies {
         color="#4169E1";
         margin=10;
         
-        setupNeo4j [label="setupNeo4j.sh", fillcolor="#87CEEB"];
+        setupNeo4j [label="setupNeo4j.sh\n(--graph-database Neo4j)", fillcolor="#87CEEB"];
+        setupRelate [label="setupRelate.sh\n(--graph-database Relate)", fillcolor="#B0E0E6"];
         setupJQAssistant [label="setupJQAssistant.sh", fillcolor="#87CEEB"];
         startNeo4j [label="startNeo4j.sh", fillcolor="#87CEEB"];
         download [label="download.sh", fillcolor="#ADD8E6"];
@@ -131,9 +132,10 @@ digraph ScriptDependencies {
 
     // Main flow edges
     analyze -> profile [color="#FFD700", penwidth=2];
-    analyze -> setupNeo4j [color="#4169E1", penwidth=2];
-    analyze -> setupJQAssistant [color="#4169E1", penwidth=2];
-    analyze -> startNeo4j [color="#4169E1", penwidth=2];
+    analyze -> setupNeo4j [color="#4169E1", penwidth=2, label="default"];
+    analyze -> setupRelate [color="#4169E1", penwidth=2, label="Relate only"];
+    analyze -> setupJQAssistant [color="#4169E1", penwidth=2, label="if not Relate"];
+    analyze -> startNeo4j [color="#4169E1", penwidth=2, label="Neo4j only"];
     analyze -> resetAndScanChanged [color="#228B22", penwidth=2];
     analyze -> importGitIfChanged [label="if source/\nexists", style="dashed", color="#FF8C00"];
     analyze -> prepareAnalysis [color="#FF8C00", penwidth=2];

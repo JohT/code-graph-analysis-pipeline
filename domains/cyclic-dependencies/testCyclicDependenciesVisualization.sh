@@ -56,19 +56,30 @@ function assert_not_contains() {
 function test_backward_edges_cross_clusters() {
     echo "Test: Backward edges cross cluster boundaries"
     
-    # Create a CSV matching the real format: packageName in $4, dependentPackageName in $8, dependency in $10
+    # Create a CSV matching the real format: packageName in $2, dependentPackageName in $4, dependency in $5
     local test_csv="${TEMP_TEST_DIR}/test_cycle_breakdown.csv"
     
     cat > "${test_csv}" << 'EOF'
-"artifactName","packageName","dependentArtifactName","dependentPackageName","dependency","forwardToBackwardBalance","numberForward","numberBackward","Source Cypher File"
-"artifact1","com.example.pkg1","artifact2","com.example.pkg2","TypeA->TypeB",0,1,1,""
-"artifact1","com.example.pkg1","artifact2","com.example.pkg2","TypeC<-TypeD",0,1,1,""
+projectName,packageName,dependentProjectName,dependentPackageName,dependency,forwardToBackwardBalance,numberForward,numberBackward
+artifact1,com.example.pkg1,artifact2,com.example.pkg2,TypeA->TypeB,0,1,1
+artifact1,com.example.pkg1,artifact2,com.example.pkg2,TypeC<-TypeD,0,1,1
 EOF
 
     local output
-    output=$(awk -F '"' -v pkg="com.example.pkg1" -v dep_pkg="com.example.pkg2" '
-        NR > 1 && $4 == pkg && $8 == dep_pkg {
-            dep = $10
+    output=$(awk -F ',' -v pkg="com.example.pkg1" -v dep_pkg="com.example.pkg2" '
+        NR == 1 {
+            for (i = 1; i <= NF; i++) {
+                col = $i
+                if (col ~ /^packageName$/) pkg_col_idx = i
+                if (col ~ /^dependentPackageName$/) dep_col_idx = i
+                if (col ~ /^dependency$/) dep_field_idx = i
+            }
+            if (pkg_col_idx == 0) pkg_col_idx = 2
+            if (dep_col_idx == 0) dep_col_idx = 4
+            if (dep_field_idx == 0) dep_field_idx = 5
+        }
+        NR > 1 && $pkg_col_idx == pkg && $dep_col_idx == dep_pkg {
+            dep = $dep_field_idx
             gsub(/\r/, "", dep)
             if (index(dep, "->") > 0) {
                 split(dep, parts, "->")
@@ -180,15 +191,26 @@ function test_ambiguous_node_names() {
     # This means it belongs in pkg_nodes (left of ->) AND dep_nodes (right of <-)
     # So it should get disambiguated as "Shared_pkg" and "Shared_dep"
     cat > "${test_csv}" << 'EOF'
-"artifactName","packageName","dependentArtifactName","dependentPackageName","dependency","forwardToBackwardBalance","numberForward","numberBackward","Source Cypher File"
-"artifact1","pkg1","artifact2","pkg2","Shared->Other",0,1,1,""
-"artifact1","pkg1","artifact2","pkg2","Another<-Shared",0,1,1,""
+projectName,packageName,dependentProjectName,dependentPackageName,dependency,forwardToBackwardBalance,numberForward,numberBackward
+artifact1,pkg1,artifact2,pkg2,Shared->Other,0,1,1
+artifact1,pkg1,artifact2,pkg2,Another<-Shared,0,1,1
 EOF
 
     local output
-    output=$(awk -F '"' -v pkg="pkg1" -v dep_pkg="pkg2" '
-        NR > 1 && $4 == pkg && $8 == dep_pkg {
-            dep = $10
+    output=$(awk -F ',' -v pkg="pkg1" -v dep_pkg="pkg2" '
+        NR == 1 {
+            for (i = 1; i <= NF; i++) {
+                col = $i
+                if (col ~ /^packageName$/) pkg_col_idx = i
+                if (col ~ /^dependentPackageName$/) dep_col_idx = i
+                if (col ~ /^dependency$/) dep_field_idx = i
+            }
+            if (pkg_col_idx == 0) pkg_col_idx = 2
+            if (dep_col_idx == 0) dep_col_idx = 4
+            if (dep_field_idx == 0) dep_field_idx = 5
+        }
+        NR > 1 && $pkg_col_idx == pkg && $dep_col_idx == dep_pkg {
+            dep = $dep_field_idx
             gsub(/\r/, "", dep)
             if (index(dep, "->") > 0) {
                 split(dep, parts, "->")
@@ -253,6 +275,52 @@ EOF
 }
 
 # ---------------------------------------------------------------------------
+# Test: Quoted overview CSV values must be dequoted before matching breakdown rows
+# ---------------------------------------------------------------------------
+
+function test_quoted_overview_cycle_pairs_are_dequoted() {
+    echo "Test: Quoted overview cycle pairs are dequoted"
+
+    local source_csv="${TEMP_TEST_DIR}/test_quoted_overview.csv"
+    cat > "${source_csv}" << 'EOF'
+projectName,packageName,dependentProjectName,dependentPackageName,numberForward,numberBackward
+"artifact1","com.example.pkg1","artifact2","com.example.pkg2",1,1
+EOF
+
+    local extracted_pairs
+    extracted_pairs=$(awk -F ',' 'NR == 1 {
+        for (i = 1; i <= NF; i++) {
+            col = $i
+            gsub(/^"/, "", col)
+            gsub(/"$/, "", col)
+            if (col ~ /^(moduleName|dependentModuleName|directoryName|dependentDirectoryName|packageName|dependentPackageName)$/ || col ~ /name/) {
+                if (col ~ /^dependent/ || col ~ /dependent/) {
+                    dep_col_idx = i
+                } else {
+                    pkg_col_idx = i
+                }
+            }
+        }
+        if (pkg_col_idx == 0) pkg_col_idx = 2
+        if (dep_col_idx == 0) dep_col_idx = 4
+    }
+    NR > 1 && NF >= 4 {
+        package_name = $pkg_col_idx
+        gsub(/^"/, "", package_name)
+        gsub(/"$/, "", package_name)
+        gsub(/\r/, "", package_name)
+        dependent_package_name = $dep_col_idx
+        gsub(/^"/, "", dependent_package_name)
+        gsub(/"$/, "", dependent_package_name)
+        gsub(/\r/, "", dependent_package_name)
+        print package_name "\t" dependent_package_name
+    }' "${source_csv}")
+
+    assert_contains "Quoted values are dequoted for package/dependent pair" $'com.example.pkg1\tcom.example.pkg2' "${extracted_pairs}"
+    assert_not_contains "Extracted pairs do not contain raw quote characters" '"' "${extracted_pairs}"
+}
+
+# ---------------------------------------------------------------------------
 # Setup and Main
 # ---------------------------------------------------------------------------
 
@@ -274,6 +342,8 @@ function run_all_tests() {
     test_backward_edges_cross_clusters
     echo ""
     test_ambiguous_node_names
+    echo ""
+    test_quoted_overview_cycle_pairs_are_dequoted
 }
 
 function summary() {

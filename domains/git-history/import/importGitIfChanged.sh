@@ -30,6 +30,14 @@ echo "importGitIfChanged: IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=${IMPORT_GIT_
 # Stored alongside the source repositories — mirrors how indices/scipIndexChangeDetection.sha is stored with SCIP files.
 GIT_IMPORT_CHANGE_DETECTION_HASH_FILE="${SOURCE_DIRECTORY}/gitImportChangeDetection.sha"
 
+# Relate keeps the imported git history inside its database. The hash is therefore stored next to that database
+# ("<database>.<name>.sha"). importScipIndexToRelate.sh deletes these files when it (re)creates the database,
+# so a rebuilt database always gets its git history imported again.
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+  RELATE_DATABASE=${RELATE_DATABASE:-"${DATA_DIRECTORY:-$(pwd -P)/data}/relate-scip.db"}
+  GIT_IMPORT_CHANGE_DETECTION_HASH_FILE="${RELATE_DATABASE}.gitImportChangeDetection.sha"
+fi
+
 # --dry-run option: reports what would happen without executing the import
 dry_run=false
 USAGE="importGitIfChanged: Usage: $0 [--dry-run]"
@@ -85,8 +93,14 @@ if ${dry_run}; then
   return 0
 fi
 
-# shellcheck disable=SC1090,SC1091
-source "${GIT_HISTORY_IMPORT_DIR}/importGit.sh"
+# Route to database-specific import based on GRAPH_DATABASE
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+  # shellcheck disable=SC1090,SC1091
+  source "${GIT_HISTORY_IMPORT_DIR}/importGitToRelate.sh"
+else
+  # shellcheck disable=SC1090,SC1091
+  source "${GIT_HISTORY_IMPORT_DIR}/importGit.sh"
+fi
 
 write_git_import_change_detection_hash
 echo "importGitIfChanged: Git import complete. Change detection hash updated."

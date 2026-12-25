@@ -92,7 +92,12 @@ execute_cypher "${OVERVIEW_QUERIES_DIR}/Overview_size_for_Typescript.cypher" > "
 execute_cypher "${OVERVIEW_QUERIES_DIR}/Node_label_count.cypher" > "${FULL_REPORT_DIRECTORY}/Node_label_count.csv"
 execute_cypher "${OVERVIEW_QUERIES_DIR}/Node_label_combination_count.cypher" > "${FULL_REPORT_DIRECTORY}/Node_label_combination_count.csv"
 execute_cypher "${OVERVIEW_QUERIES_DIR}/Relationship_type_count.cypher" > "${FULL_REPORT_DIRECTORY}/Relationship_type_count.csv"
-execute_cypher "${OVERVIEW_QUERIES_DIR}/Dependency_node_labels.cypher" > "${FULL_REPORT_DIRECTORY}/Dependency_node_labels.csv"
+# Dependency_node_labels requires APOC (apoc.text.join) — not available on Relate
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+    execute_cypher "${OVERVIEW_QUERIES_DIR}/Dependency_node_labels.cypher" > "${FULL_REPORT_DIRECTORY}/Dependency_node_labels.csv"
+else
+    echo "overviewCsv: Skipping Dependency_node_labels (APOC not available with Relate)."
+fi
 
 execute_cypher "${OVERVIEW_QUERIES_DIR}/Node_labels_and_their_relationships.cypher" > "${FULL_REPORT_DIRECTORY}/Node_labels_and_their_relationships.csv"
 

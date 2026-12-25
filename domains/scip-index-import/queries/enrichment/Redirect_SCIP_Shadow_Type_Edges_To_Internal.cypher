@@ -8,11 +8,12 @@ MATCH (shadowExternalType:SCIP:SemanticCodeIndexExternalType)
 MATCH (canonicalInternalType:SCIP:SemanticCodeIndexInternalType)
 WHERE canonicalInternalType.descriptor = shadowExternalType.descriptor
 MATCH (sourceType)-[dependsOnEdge:DEPENDS_ON]->(shadowExternalType)
-WITH sourceType, canonicalInternalType, dependsOnEdge, dependsOnEdge.referenceCount AS edgeReferenceCount
-  CALL { WITH sourceType, canonicalInternalType, edgeReferenceCount, dependsOnEdge
+WITH sourceType, canonicalInternalType, dependsOnEdge, dependsOnEdge.referenceCount AS edgeReferenceCount, dependsOnEdge.edgeType AS originalEdgeType
+  CALL { WITH sourceType, canonicalInternalType, edgeReferenceCount, originalEdgeType, dependsOnEdge
         DELETE dependsOnEdge
         MERGE (sourceType)-[redirectedEdge:DEPENDS_ON]->(canonicalInternalType)
           ON CREATE SET redirectedEdge.referenceCount = edgeReferenceCount
+                       ,redirectedEdge.edgeType       = originalEdgeType
           ON MATCH  SET redirectedEdge.referenceCount = redirectedEdge.referenceCount + edgeReferenceCount
        } IN TRANSACTIONS OF 1000 ROWS
 RETURN count(*) AS redirectedEdges

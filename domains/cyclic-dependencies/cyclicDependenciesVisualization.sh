@@ -83,10 +83,12 @@ generate_dot_body() {
     local dependent_package_name="${2}"
     local breakdown_csv="${3}"
 
-    awk -F '"' -v pkg="${package_name}" -v dep_pkg="${dependent_package_name}" '
+    awk -F ',' -v pkg="${package_name}" -v dep_pkg="${dependent_package_name}" '
         NR == 1 {
             for (i = 1; i <= NF; i++) {
                 col = $i
+                gsub(/^"/, "", col)
+                gsub(/"$/, "", col)
                 if (col ~ /^(moduleName|dependentModuleName|directoryName|dependentDirectoryName)$/ || col ~ /directory/) {
                     if (col ~ /^dependent/ || col ~ /dependent/) {
                         dep_col_idx = i
@@ -97,25 +99,35 @@ generate_dot_body() {
                     dep_field_idx = i
                 }
             }
-            if (pkg_col_idx == 0) pkg_col_idx = 4
-            if (dep_col_idx == 0) dep_col_idx = 8
-            if (dep_field_idx == 0) dep_field_idx = 10
+            if (pkg_col_idx == 0) pkg_col_idx = 2
+            if (dep_col_idx == 0) dep_col_idx = 4
+            if (dep_field_idx == 0) dep_field_idx = 5
         }
-        NR > 1 && $pkg_col_idx == pkg && $dep_col_idx == dep_pkg {
-            dep = $dep_field_idx
-            gsub(/\r/, "", dep)
-            if (index(dep, "->") > 0) {
-                split(dep, parts, "->")
-                pkg_nodes[parts[1]] = 1
-                dep_nodes[parts[2]] = 1
-                forward_edges[parts[1], parts[2]] = 1
-            } else if (index(dep, "<-") > 0) {
-                split(dep, parts, "<-")
-                backward_tgt = parts[1]
-                backward_src = parts[2]
-                pkg_nodes[backward_tgt] = 1
-                dep_nodes[backward_src] = 1
-                backward_edges[backward_src, backward_tgt] = 1
+        NR > 1 {
+            pkg_val = $pkg_col_idx
+            gsub(/^"/, "", pkg_val)
+            gsub(/"$/, "", pkg_val)
+            dep_val = $dep_col_idx
+            gsub(/^"/, "", dep_val)
+            gsub(/"$/, "", dep_val)
+            if (pkg_val == pkg && dep_val == dep_pkg) {
+                dep = $dep_field_idx
+                gsub(/^"/, "", dep)
+                gsub(/"$/, "", dep)
+                gsub(/\r/, "", dep)
+                if (index(dep, "->") > 0) {
+                    split(dep, parts, "->")
+                    pkg_nodes[parts[1]] = 1
+                    dep_nodes[parts[2]] = 1
+                    forward_edges[parts[1], parts[2]] = 1
+                } else if (index(dep, "<-") > 0) {
+                    split(dep, parts, "<-")
+                    backward_tgt = parts[1]
+                    backward_src = parts[2]
+                    pkg_nodes[backward_tgt] = 1
+                    dep_nodes[backward_src] = 1
+                    backward_edges[backward_src, backward_tgt] = 1
+                }
             }
         }
         END {
@@ -307,9 +319,11 @@ process_language_cycle_graphs() {
 
         update_markdown_references "${svg_prefix}" "${pair_index}" "${output_dir}" "${package_name}" "${dependent_package_name}" "${relative_dir}"
 
-    done < <(awk -F '"' 'NR == 1 {
+    done < <(awk -F ',' 'NR == 1 {
         for (i = 1; i <= NF; i++) {
             col = $i
+            gsub(/^"/, "", col)
+            gsub(/"$/, "", col)
             if (col ~ /^(moduleName|dependentModuleName|directoryName|dependentDirectoryName|packageName|dependentPackageName)$/ || col ~ /name/) {
                 if (col ~ /^dependent/ || col ~ /dependent/) {
                     dep_col_idx = i
@@ -318,10 +332,20 @@ process_language_cycle_graphs() {
                 }
             }
         }
-        if (pkg_col_idx == 0) pkg_col_idx = 4
-        if (dep_col_idx == 0) dep_col_idx = 8
+        if (pkg_col_idx == 0) pkg_col_idx = 2
+        if (dep_col_idx == 0) dep_col_idx = 4
     }
-    NR > 1 && NF >= 4 { print $pkg_col_idx "\t" $dep_col_idx }' "${source_csv}" | head -n "${CYCLIC_DEPENDENCIES_TOP_N_GRAPHS}")
+    NR > 1 && NF >= 4 {
+        package_name = $pkg_col_idx
+        gsub(/^"/, "", package_name)
+        gsub(/"$/, "", package_name)
+        gsub(/\r/, "", package_name)
+        dependent_package_name = $dep_col_idx
+        gsub(/^"/, "", dependent_package_name)
+        gsub(/"$/, "", dependent_package_name)
+        gsub(/\r/, "", dependent_package_name)
+        print package_name "\t" dependent_package_name
+    }' "${source_csv}" | head -n "${CYCLIC_DEPENDENCIES_TOP_N_GRAPHS}")
 }
 
 # ── Java Package Cyclic Dependencies ─────────────────────────────────────────

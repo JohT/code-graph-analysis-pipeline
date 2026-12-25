@@ -126,7 +126,7 @@ The aggregated schema stores monthly summaries, not individual commits. The foll
 - **Files per commit distribution**: the aggregated variant shows files per change span (author-month) rather than files per individual commit.
 - **Rename tracking** (`[:HAS_NEW_NAME]` relationships): not available. Renamed files appear as two separate entries in the aggregated schema.
 
-`importGitIfChanged.sh` is invoked by `analyze.sh` whenever `source/` exists. It uses SHA-based change detection (`source/gitImportChangeDetection.sha`) to skip redundant re-imports. On graph reset, `resetAndScan.sh` deletes this file to force re-import on the next run.
+`importGitIfChanged.sh` is invoked by `analyze.sh` whenever `source/` exists. It uses SHA-based change detection (`source/gitImportChangeDetection.sha`) to skip redundant re-imports. On graph reset, `resetAndScan.sh` deletes this file to force re-import on the next run. With Relate, the hash is stored as `data/relate-scip.db.gitImportChangeDetection.sha` and deleted whenever the Relate database is rebuilt.
 
 ## Output
 

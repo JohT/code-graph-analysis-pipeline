@@ -214,4 +214,19 @@ if ! grep -q "requires a value" "${temporaryTestDirectory}/${SCRIPT_NAME}-${test
   fail "${test_case_number}.) Test failed: Expected an error message about --profile requiring a value but got different output."
 fi
 
+# -------- Test case 9 --------
+test_case_number=9
+echo ""
+info "${test_case_number}.) Should fail when --domain selects a domain that is not supported with --graph-database Relate."
+
+mkdir -p "${temporaryDomainsDirectory}/anomaly-detection"
+temporaryIndicesDirectory="${temporaryTestDirectory}/indices"
+mkdir -p "${temporaryIndicesDirectory}"
+echo "{}" > "${temporaryIndicesDirectory}/index.scip.json"
+
+INDICES_DIRECTORY="${temporaryIndicesDirectory}" analyzeExpectingFailureUnderTest --graph-database Relate --domain "anomaly-detection"
+if ! grep -q "not supported with --graph-database Relate" "${temporaryTestDirectory}/${SCRIPT_NAME}-${test_case_number}.log" 2>/dev/null; then
+  fail "${test_case_number}.) Test failed: Expected an error message about an unsupported domain for Relate but got different output."
+fi
+
 successful

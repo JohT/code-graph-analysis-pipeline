@@ -149,18 +149,32 @@ def parse_parameters() -> Parameters:
 # ── Neo4j connectivity ────────────────────────────────────────────────────────
 
 def get_graph_database_driver(neo4j_uri: str, verbose: bool) -> Driver:
-    """Connect to Neo4j and return a verified driver instance."""
-    neo4j_password = os.environ.get("NEO4J_INITIAL_PASSWORD") or ""
-    if not neo4j_password:
-        print(
-            f"{SCRIPT_NAME}: Error: NEO4J_INITIAL_PASSWORD environment variable must be set",
-            file=sys.stderr,
-        )
-        raise ValueError("NEO4J_INITIAL_PASSWORD environment variable is required to connect to Neo4j")
-    driver = GraphDatabase.driver(uri=neo4j_uri, auth=("neo4j", neo4j_password))
+    """Connect to the configured graph database and return a verified driver.
+
+    Uses RELATE_BOLT_URI and RELATE_DATABASE when GRAPH_DATABASE=Relate,
+    otherwise connects to Neo4j using neo4j_uri and NEO4J_INITIAL_PASSWORD.
+    """
+    graph_database = os.environ.get("GRAPH_DATABASE", "Neo4j")
+    if graph_database == "Relate":
+        bolt_uri = os.environ.get("RELATE_BOLT_URI", "bolt://127.0.0.1:7692")
+        relate_database = os.environ.get("RELATE_DATABASE")
+        if not relate_database:
+            raise EnvironmentError("RELATE_DATABASE environment variable must be set when GRAPH_DATABASE=Relate.")
+        user, password = Path(relate_database + ".auth-token").read_text(encoding="utf-8").strip().split(":", 1)
+    else:
+        bolt_uri = neo4j_uri
+        user = "neo4j"
+        password = os.environ.get("NEO4J_INITIAL_PASSWORD") or ""
+        if not password:
+            print(
+                f"{SCRIPT_NAME}: Error: NEO4J_INITIAL_PASSWORD environment variable must be set",
+                file=sys.stderr,
+            )
+            raise ValueError("NEO4J_INITIAL_PASSWORD environment variable is required to connect to Neo4j")
+    driver = GraphDatabase.driver(uri=bolt_uri, auth=(user, password))
     driver.verify_connectivity()
     if verbose:
-        print(f"{SCRIPT_NAME}: Connected to Neo4j at {neo4j_uri}")
+        print(f"{SCRIPT_NAME}: Connected to {graph_database} at {bolt_uri}")
     return driver
 
 

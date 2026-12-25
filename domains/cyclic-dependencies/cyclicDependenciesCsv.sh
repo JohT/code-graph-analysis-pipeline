@@ -73,7 +73,9 @@ PACKAGE_PROJECTION="dependencies_projection=java-package-cycles"
 PACKAGE_NODE="dependencies_projection_node=Package"
 PACKAGE_WEIGHT="dependencies_projection_weight_property=weight25PercentInterfaces"
 
-if createDirectedDependencyProjection "${PACKAGE_PROJECTION}" "${PACKAGE_NODE}" "${PACKAGE_WEIGHT}"; then
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "cyclicDependenciesCsv: Skipping Java Package SCC analysis (GDS not available with Relate)."
+elif createDirectedDependencyProjection "${PACKAGE_PROJECTION}" "${PACKAGE_NODE}" "${PACKAGE_WEIGHT}"; then
     runStronglyConnectedComponents "${PACKAGE_PROJECTION}" "${PACKAGE_NODE}" "${PACKAGE_WEIGHT}" "scc_report_directory=${FULL_REPORT_DIRECTORY}/Java_Package"
 fi
 
@@ -111,7 +113,9 @@ SCIP_MODULE_PROJECTION="dependencies_projection=scip-module-cycles"
 SCIP_MODULE_NODE="dependencies_projection_node=SemanticCodeIndexModule"
 SCIP_MODULE_WEIGHT="dependencies_projection_weight_property=referenceCount"
 
-if createDirectedDependencyProjection "${SCIP_MODULE_PROJECTION}" "${SCIP_MODULE_NODE}" "${SCIP_MODULE_WEIGHT}"; then
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "cyclicDependenciesCsv: Skipping SCIP Module SCC analysis (GDS not available with Relate)."
+elif createDirectedDependencyProjection "${SCIP_MODULE_PROJECTION}" "${SCIP_MODULE_NODE}" "${SCIP_MODULE_WEIGHT}"; then
     runStronglyConnectedComponents "${SCIP_MODULE_PROJECTION}" "${SCIP_MODULE_NODE}" "${SCIP_MODULE_WEIGHT}" "scc_report_directory=${FULL_REPORT_DIRECTORY}/SCIP_Semantic_Index_Module"
 fi
 

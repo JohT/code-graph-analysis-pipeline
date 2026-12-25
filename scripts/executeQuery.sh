@@ -14,7 +14,11 @@
 # -> "--no_source_reference" to not append the cypher query file name as last CSV column
 # -> any following key=value arguments are used as query parameters
 
+# Note: With GRAPH_DATABASE=Relate the query is sent to Relate's HTTP Query API instead.
+#       The server needs to be running (see domains/relate-management/startRelate.sh).
+
 # Requires markdown/formatQueryResultAsMarkdownTable.sh
+# Requires domains/relate-management/convertRelateQueryResponse.sh (Relate only)
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
 set -o errexit -o pipefail
@@ -33,12 +37,17 @@ MARKDOWN_SCRIPTS_DIR=${MARKDOWN_SCRIPTS_DIR:-"${SCRIPTS_DIR}/markdown"}
 NEO4J_HTTP_PORT=${NEO4J_HTTP_PORT:-"7474"} # Neo4j HTTP API port for executing queries
 NEO4J_HTTP_TRANSACTION_ENDPOINT=${NEO4J_HTTP_TRANSACTION_ENDPOINT:-"db/neo4j/tx/commit"} # Since Neo4j v5: "db/<name>/tx/commit", Neo4j v4: "db/data/transaction/commit"
 
+RELATE_HTTP_HOST=${RELATE_HTTP_HOST:-"127.0.0.1"} # Relate HTTP API host
+RELATE_HTTP_PORT=${RELATE_HTTP_PORT:-"7691"}      # Relate HTTP API port
+DOMAINS_DIRECTORY=${DOMAINS_DIRECTORY:-"${SCRIPTS_DIR}/../domains"}
+GRAPH_DATABASE=${GRAPH_DATABASE:-"Neo4j"}
+
 # Local constants
 ERROR_COLOR='\033[0;31m'
 NO_COLOR='\033[0m'
 
-# Check if environment variable is set
-if [ -z "${NEO4J_INITIAL_PASSWORD}" ]; then
+# Check if environment variable is set (Relate uses a generated token file instead)
+if [ "${GRAPH_DATABASE}" != "Relate" ] && [ -z "${NEO4J_INITIAL_PASSWORD}" ]; then
     echo "executeQuery requires environment variable NEO4J_INITIAL_PASSWORD to be set first. Use 'export NEO4J_INITIAL_PASSWORD=<your-own-password>'." >&2
     exit 1
 fi
@@ -126,14 +135,34 @@ original_cypher_query=$(<"${cypher_query_file_name}")
 cypher_query=$(echo -n "${original_cypher_query}" | jq -Rsa .)
 #echo "executeQuery: Cypher Query JSON Encoded: $cypher_query"
 
-# Put the query inside the structure that is expected by the Neo4j HTTP API
-cypher_query_for_api="{\"statements\":[{\"statement\":${cypher_query},\"parameters\":{${query_parameters}},\"includeStats\": false}]}"
+# Select endpoint, credentials and request body of the HTTP API of the graph database
+if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+  # Relate persists its generated "user:password" credentials next to the database directory
+  relate_auth_token_file="${RELATE_DATABASE:-}.auth-token"
+  if [ ! -f "${relate_auth_token_file}" ]; then
+    echo "executeQuery: Error: Relate auth token file not found: ${relate_auth_token_file} (check RELATE_DATABASE)" >&2
+    exit 1
+  fi
+  query_api_credentials=$(<"${relate_auth_token_file}")
+  # curl prompts interactively for a password when "-u" has no password, so fail instead of waiting
+  if [[ "${query_api_credentials}" != *:* ]]; then
+    echo "executeQuery: Error: Relate auth token file ${relate_auth_token_file} must contain 'user:password'." >&2
+    exit 1
+  fi
+  query_api_url="http://${RELATE_HTTP_HOST}:${RELATE_HTTP_PORT}/db/neo4j/query/v2"
+  cypher_query_for_api="{\"statement\":${cypher_query},\"parameters\":{${query_parameters}}}"
+else
+  query_api_credentials="neo4j:${NEO4J_INITIAL_PASSWORD}"
+  query_api_url="http://localhost:${NEO4J_HTTP_PORT}/${NEO4J_HTTP_TRANSACTION_ENDPOINT}"
+  # Put the query inside the structure that is expected by the Neo4j HTTP API
+  cypher_query_for_api="{\"statements\":[{\"statement\":${cypher_query},\"parameters\":{${query_parameters}},\"includeStats\": false}]}"
+fi
 #echo "executeQuery: Cypher Query for API: ${cypher_query_for_api}"
 
-# Calls the Neo4j HTTP API using cURL ( https://curl.se )
+# Calls the HTTP API using cURL ( https://curl.se )
 if ! cypher_query_result=$(curl --silent -S --fail-with-body -H Accept:application/json -H Content-Type:application/json \
-     -u neo4j:"${NEO4J_INITIAL_PASSWORD}" \
-     "http://localhost:${NEO4J_HTTP_PORT}/${NEO4J_HTTP_TRANSACTION_ENDPOINT}" \
+     -u "${query_api_credentials}" \
+     "${query_api_url}" \
      -d "${cypher_query_for_api}" 2>&1) ;
 then
   echo -e "${error_message_color}${cypher_query_file_name}: ${cypher_query_result}${NO_COLOR}" >&2
@@ -149,6 +178,13 @@ if [[ -n "${error_message}" ]]; then
   echo -e "${error_message_color}${cypher_query_file_name}: ${error_message}${NO_COLOR}" >&2
   echo -e "${error_message_color}Parameters: ${query_parameters}${NO_COLOR}" >&2
   exit 1
+fi
+
+# Convert Relate's response into the Neo4j format so that both share the output formatting below
+if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+  # shellcheck source=../domains/relate-management/convertRelateQueryResponse.sh
+  source "${DOMAINS_DIRECTORY}/relate-management/convertRelateQueryResponse.sh"
+  cypher_query_result=$(echo -n "${cypher_query_result}" | convert_relate_response_to_neo4j_format)
 fi
 
 if [ "${output_markdown_table}" = "true" ] ; then
