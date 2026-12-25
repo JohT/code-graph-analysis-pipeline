@@ -2,7 +2,7 @@
 
 <img alt="Graph->Pipeline->Insights Logo (AI generated)" src="images/nano-banana-2-light-graph-pipeline-logo-flat.svg" align="left" hspace="15" width="180">
 
-This repository provides an automated code graph analysis pipeline built on [jQAssistant](https://jqassistant.github.io/jqassistant/current) and [Neo4j](https://neo4j.com). It supports Java and experimental TypeScript analysis, capturing both the structure and evolution of your code base.
+This repository provides an automated code graph analysis pipeline built on [jQAssistant](https://jqassistant.github.io/jqassistant/current) and [Neo4j](https://neo4j.com). It also supports [Relate](https://relatedb.ai) as a lightweight alternative graph database. It supports Java and experimental TypeScript analysis, capturing both the structure and evolution of your code base.
 
 Ever wondered which libraries matter most, how your modules build on each other, which parts have few contributors, which files change together, or where structural anomalies emerge?
 
@@ -77,6 +77,7 @@ If you think in architecture terms: domains are the vertical slices, report type
 ### Support Domain
 
 - [Neo4j Management](./domains/neo4j-management/README.md) - Neo4j setup, configuration, start, stop, and memory profile management. Usually used indirectly through [analyze.sh](./scripts/analysis/analyze.sh).
+- [Relate Management](./domains/relate-management/README.md) - [Relate](https://relatedb.ai) graph database setup, start, and stop. Used when running analysis with `--graph-database Relate`.
 
 ### :notebook: Example Reports
 

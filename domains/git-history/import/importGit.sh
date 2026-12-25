@@ -66,6 +66,10 @@ while [ "$#" -gt "0" ]; do
 done
 
 # Validate IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT to have a supported value (none, plugin, full, aggregated)
+if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" = "relate-git-to-graph" ]; then
+    logError "relate-git-to-graph requires GRAPH_DATABASE=Relate. Use --graph-database Relate with analyze.sh instead of importing via importGit.sh."
+    exit 1
+fi
 if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "none" ] && \
    [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "plugin" ] && \
    [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "full" ] && \

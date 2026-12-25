@@ -81,7 +81,9 @@ SCIP_MODULE_WEIGHT="dependencies_projection_weight_property=referenceCount"
 
 # Ensure Strongly Connected Component data exists for Java Packages.
 # When '--report All' already ran the CSV step, the CSV file is present and this is skipped.
-if [ ! -f "${FULL_REPORT_DIRECTORY}/Java_Package/Cyclic_Dependencies_SCC_Overview.csv" ]; then
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "cyclicDependenciesMinimumFeedbackArcSetPython: Skipping Java Package SCC analysis (GDS not available with Relate)."
+elif [ ! -f "${FULL_REPORT_DIRECTORY}/Java_Package/Cyclic_Dependencies_SCC_Overview.csv" ]; then
     echo "cyclicDependenciesMinimumFeedbackArcSetPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Java Package SCC CSV not found — running Strongly Connected Component analysis..."
     if createDirectedDependencyProjection "${JAVA_PACKAGE_PROJECTION}" "${JAVA_PACKAGE_NODE}" "${JAVA_PACKAGE_WEIGHT}"; then
         runStronglyConnectedComponents \
@@ -91,7 +93,9 @@ if [ ! -f "${FULL_REPORT_DIRECTORY}/Java_Package/Cyclic_Dependencies_SCC_Overvie
 fi
 
 # Ensure Strongly Connected Component data exists for SCIP Semantic Index Modules.
-if [ ! -f "${FULL_REPORT_DIRECTORY}/SCIP_Semantic_Index_Module/Cyclic_Dependencies_SCC_Overview.csv" ]; then
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "cyclicDependenciesMinimumFeedbackArcSetPython: Skipping SCIP Module SCC analysis (GDS not available with Relate)."
+elif [ ! -f "${FULL_REPORT_DIRECTORY}/SCIP_Semantic_Index_Module/Cyclic_Dependencies_SCC_Overview.csv" ]; then
     echo "cyclicDependenciesMinimumFeedbackArcSetPython: $(date +'%Y-%m-%dT%H:%M:%S%z') SCIP Module SCC CSV not found — running Strongly Connected Component analysis..."
     if createDirectedDependencyProjection "${SCIP_MODULE_PROJECTION}" "${SCIP_MODULE_NODE}" "${SCIP_MODULE_WEIGHT}"; then
         runStronglyConnectedComponents \

@@ -85,8 +85,14 @@ if ${dry_run}; then
   return 0
 fi
 
-# shellcheck disable=SC1090,SC1091
-source "${GIT_HISTORY_IMPORT_DIR}/importGit.sh"
+# Route to database-specific import based on GRAPH_DATABASE
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+  # shellcheck disable=SC1090,SC1091
+  source "${GIT_HISTORY_IMPORT_DIR}/importGitToRelate.sh"
+else
+  # shellcheck disable=SC1090,SC1091
+  source "${GIT_HISTORY_IMPORT_DIR}/importGit.sh"
+fi
 
 write_git_import_change_detection_hash
 echo "importGitIfChanged: Git import complete. Change detection hash updated."

@@ -183,6 +183,23 @@ if ! is_scip_index_change_detected; then
     return 0
 fi
 
+# When GRAPH_DATABASE=Relate, use the Relate import path (admin CSV → relate import → enrichment).
+# Only cross-file mode is supported for Relate.
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    if [ "${SCIP_IMPORT_MODE}" != "cross-file" ]; then
+        echo "importScipIndexData: Error: Relate only supports SCIP_IMPORT_MODE=cross-file." >&2
+        exit 1
+    fi
+    echo "importScipIndexData: $(date +'%Y-%m-%dT%H:%M:%S%z') Converting SCIP index files to admin CSV (cross-file mode)..."
+    ( INDICES_DIRECTORY="${INDICES_DIRECTORY}" IMPORT_DIRECTORY="${IMPORT_DIRECTORY}" bash "${SCIP_INDEX_IMPORT_SCRIPT_DIR}/convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh" )
+    echo "importScipIndexData: $(date +'%Y-%m-%dT%H:%M:%S%z') Importing admin CSV into Relate..."
+    # shellcheck disable=SC1091
+    source "${SCIP_INDEX_IMPORT_SCRIPT_DIR}/importScipIndexToRelate.sh"
+    write_scip_index_change_detection_file
+    echo "importScipIndexData: Relate SCIP import complete."
+    return 0
+fi
+
 # Fast path: admin import already populated the database — skip CSV conversion and LOAD CSV.
 # Constraints are still required before enrichment queries can run.
 if [[ "${SCIP_ADMIN_IMPORT_DONE:-false}" == "true" ]]; then
