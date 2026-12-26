@@ -51,7 +51,7 @@ on:
 jobs:
 
   prepare-code-to-analyze:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       analysis-name: ${{ steps.set-analysis-name.outputs.analysis-name }}
       sources-upload-name: ${{ steps.set-sources-upload-name.outputs.sources-upload-name }}

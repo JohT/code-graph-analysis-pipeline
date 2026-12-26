@@ -12,21 +12,21 @@ on:
 
 jobs:
   check-conda-environment:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         include:
-        - python: 3.12
+        - python-version: 3.12
           miniforge: 24.9.0-0
 
     steps:
     - name: Checkout GIT Repository
       uses: actions/checkout@v7
 
-    - name: (Python Setup) Use version ${{ matrix.python }} with Conda package manager Miniforge
+    - name: (Python Setup) Use version ${{ matrix.python-version }} with Conda package manager Miniforge
       uses: conda-incubator/setup-miniconda@v4
       with:
-        python-version: ${{ matrix.python }}
+        python-version: ${{ matrix.python-version }}
         miniforge-version: ${{ matrix.miniforge }}
         activate-environment: codegraph
         environment-file: ./conda-environment.yml

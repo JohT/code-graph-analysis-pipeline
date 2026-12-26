@@ -155,15 +155,14 @@ on:
 
 jobs:
   analyze-code-graph:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       uploaded-analysis-results-artifact-name: ${{ steps.set-analysis-results-artifact-name.outputs.uploaded-analysis-results-artifact-name }}
     strategy:
       matrix:
         include:
-        - os: ubuntu-22.04
-          java: 25
-          python: 3.12
+        - java: 25
+          python-version: 3.12
           miniforge: 24.9.0-0
     steps:
       - name: Assure that either artifacts-upload-name or maven-artifacts or sources-upload-name or source-repository or indices-upload-name is set
@@ -180,7 +179,7 @@ jobs:
         run: |
           echo "::warning::The 'use-venv_virtual_python_environment' input is deprecated. Use 'python-package-manager: uv' instead. This warning will become an error in a future release."
       - name: Assemble ENVIRONMENT_INFO
-        run: echo "ENVIRONMENT_INFO=java-${{ matrix.java }}-python-${{ matrix.python }}-miniforge-${{ matrix.miniforge }}" >> $GITHUB_ENV
+        run: echo "ENVIRONMENT_INFO=java-${{ matrix.java }}-python-${{ matrix.python-version }}-miniforge-${{ matrix.miniforge }}" >> $GITHUB_ENV
       
       - name: (Code Analysis Setup) Checkout code-graph-analysis-pipeline
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -201,25 +200,26 @@ jobs:
         if: inputs.python-package-manager != 'conda'
         uses: astral-sh/setup-uv@v8.3.2
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.python-version }}
+          ignore-nothing-to-cache: true
 
-      - name: (Python Setup) Use version ${{ matrix.python }} with Conda package manager Miniforge
+      - name: (Python Setup) Use version ${{ matrix.python-version }} with Conda package manager Miniforge
         if: inputs.python-package-manager == 'conda'
         id: prepare-conda-environment
         uses: conda-incubator/setup-miniconda@be893c923ea9cf1cf7cd510fbdde27c7e18cbdcb # v4
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.python-version }}
           miniforge-version: ${{ matrix.miniforge }}
           activate-environment: codegraph
           environment-file: ./conda-environment.yml
           auto-activate-base: false
           show-channel-urls: true
 
-      - name: (Python Setup) Use version ${{ matrix.python }} with venv environment management module
+      - name: (Python Setup) Use version ${{ matrix.python-version }} with venv environment management module
         if: inputs.use-venv_virtual_python_environment == 'true'
         uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.python-version }}
           cache: 'pip'
 
       - name: (Python Setup) Conda environment info
@@ -414,7 +414,7 @@ jobs:
       #- name: Archive exported database
       #  uses: actions/upload-artifact@v3
       #  with:
-      #    name: typescript-code-analysis-database-export-${{ matrix.java }}-python-${{ matrix.python }}-miniforge-${{ matrix.miniforge }}
+      #    name: typescript-code-analysis-database-export-${{ matrix.java }}-python-${{ matrix.python-version }}-miniforge-${{ matrix.miniforge }}
       #    path: ./temp/**/import
       #    if-no-files-found: error
       #    retention-days: 5

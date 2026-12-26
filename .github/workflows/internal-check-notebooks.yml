@@ -14,7 +14,7 @@ on:
 
 jobs:
   check-notebook-syntax-and-imports:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout GIT Repository
@@ -24,6 +24,7 @@ jobs:
       uses: astral-sh/setup-uv@v8.3.2
       with:
         python-version: '3.12'
+        ignore-nothing-to-cache: true
 
     - name: (uv Setup) Sync dependencies from lockfile
       run: uv sync --frozen

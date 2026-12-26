@@ -51,7 +51,7 @@ on:
 jobs:
 
   prepare-scip-index:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       analysis-name: ${{ steps.set-analysis-name.outputs.analysis-name }}
       indices-upload-name: ${{ steps.set-indices-upload-name.outputs.indices-upload-name }}
