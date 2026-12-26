@@ -45,6 +45,14 @@
       "groupName": "GitHub Actions"
     },
     {
+      "description": "Group all GitHub Actions runners updates",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["github-runners"],
+      "groupName": "GitHub Actions runners",
+      "stabilityDays": 7,
+      "automerge": false
+    },
+    {
       "description": "jQAssistant Typescript Plugin",
       "groupName": "jQAssistant TypeScript Plugin",
       "matchSourceUrls": [
