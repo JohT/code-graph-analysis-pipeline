@@ -26,7 +26,7 @@ or APOC plugins are not available on Relate and are skipped with a warning.
 
 | Domain | Support | Notes |
 | ------ | ------- | ----- |
-| `cyclic-dependencies` | Partial | Basic cyclic dependency queries run. SCC (Strongly Connected Components) skipped (requires GDS). |
+| `cyclic-dependencies` | Partial | Basic cyclic dependency queries run. SCC and Minimum Feedback Arc Set skipped (require GDS). |
 | `git-history` | Partial | Most queries run after enrichment. Directory stats skipped (requires APOC). |
 | `external-dependencies` | Partial | Most queries run. Some APOC-dependent queries skipped (second-level, combinations, top-N). |
 | `overview` | Partial | Most queries run. `Dependency_node_labels` skipped (requires APOC). |

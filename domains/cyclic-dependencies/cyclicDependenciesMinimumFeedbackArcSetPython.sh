@@ -104,6 +104,11 @@ elif [ ! -f "${FULL_REPORT_DIRECTORY}/SCIP_Semantic_Index_Module/Cyclic_Dependen
     fi
 fi
 
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "cyclicDependenciesMinimumFeedbackArcSetPython: Skipping Minimum Feedback Arc Set analysis (GDS not available with Relate)."
+    return 0 2>/dev/null || exit 0
+fi
+
 echo "cyclicDependenciesMinimumFeedbackArcSetPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Starting Minimum Feedback Arc Set chart generation..."
 
 time python "${CYCLIC_DEPENDENCIES_SCRIPT_DIR}/minimumFeedbackArcSetCharts.py" \

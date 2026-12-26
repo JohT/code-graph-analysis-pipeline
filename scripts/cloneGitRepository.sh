@@ -124,4 +124,10 @@ if [ ${dry_run} = "true" ] ; then
   exit 0
 else
   git clone ${bare_option} --single-branch  "${url}" --branch "${branch}" "${target}${bare_folder}"
+  if [ "${history_only}" = "true" ]; then
+    # A bare clone into target/.git/ sets core.bare=true, which causes external tools
+    # (e.g. relate git-to-graph) to reject the directory as a non-bare worktree.
+    # Setting core.bare=false allows those tools to treat target/ as a valid working tree.
+    git -C "${target}" config core.bare false
+  fi
 fi
