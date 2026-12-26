@@ -180,7 +180,7 @@ function try_admin_import() {
     # Set Neo4j initial password and clear expiration flag after admin import creates the database
     # TODO: Challenge coupling to neo4j-management scripts: consider decoupling password setup from this import script
     local neo4j_setup_password_script="${SCIP_ADMIN_IMPORT_SCRIPT_DIR}/../../domains/neo4j-management/setupNeo4jInitialPassword.sh"
-    if ! NEO4J_EDITION="${NEO4J_EDITION}" NEO4J_VERSION="${NEO4J_VERSION}" TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" NEO4J_HTTP_PORT="${NEO4J_HTTP_PORT}" CLEAR_PASSWORD_EXPIRATION=1 bash "${neo4j_setup_password_script}"; then
+    if ! NEO4J_EDITION="${NEO4J_EDITION}" NEO4J_VERSION="${NEO4J_VERSION}" TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" NEO4J_HTTP_PORT="${NEO4J_HTTP_PORT:-"7474"}" CLEAR_PASSWORD_EXPIRATION=1 bash "${neo4j_setup_password_script}"; then
         echo "importScipIndexDataWithAdminImport: Failed to initialize Neo4j password. Falling back to LOAD CSV." >&2
         return 0
     fi

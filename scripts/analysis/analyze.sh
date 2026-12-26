@@ -27,9 +27,20 @@
 #       Also automatically sets IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT="full" (unless explicitly overridden),
 #       since the jQAssistant plugin is unavailable when jQAssistant is skipped.
 
+# Note: The argument "--graph-database" is optional. The default value is "Neo4j".
+#       Selects the graph database backend. Supported values: "Neo4j" (default), "Relate".
+#       When set to "Relate", jQAssistant is skipped (Relate does not support it), Neo4j setup and
+#       start/stop are replaced by Relate setup, and IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT is
+#       automatically set to "relate-git-to-graph" unless explicitly overridden.
+#       Relate requires SCIP index files (*.scip.json in indices/) — analysis fails if none are present.
+#       Domains that require Neo4j Graph Data Science (anomaly-detection, archetypes, graph-algorithms,
+#       node-embeddings) and the java domain (requires jQAssistant) are automatically excluded.
+#       Exports the environment variable GRAPH_DATABASE for downstream scripts.
+
 # Note: The argument "--explore" is optional. It is a switch that is deactivated by default.
 #       It activates "explore" mode where no reports are executed and Neo4j keeps running (skip stop step).
-#       This makes it easy to just set everything up but then use the running Neo4j server to explore the data manually.
+#       When GRAPH_DATABASE=Relate, the Relate HTTP/Bolt server is started and kept running instead.
+#       This makes it easy to just set everything up but then use the running server to explore the data manually.
 
 # Note: The argument "--domain" is optional. The default value is "" (empty = all domains run unchanged).
 #       It selects a single analysis domain (a subdirectory of "domains/") to run reports for, following a vertical-slice approach.
@@ -52,7 +63,7 @@
 #       When provided, it skips the setupJQAssistant.sh and resetAndScanChanged.sh scripts.
 #       Exports the environment variable SKIP_JQASSISTANT=true.
 
-# Requires domains/neo4j-management/setupNeo4j.sh,setupJQAssistant.sh,domains/neo4j-management/startNeo4j.sh,resetAndScanChanged.sh,prepareAnalysis.sh,domains/neo4j-management/stopNeo4j.sh,compilations/*.sh,profiles/*.sh,domains/git-history/import/importGitIfChanged.sh
+# Requires domains/neo4j-management/setupNeo4j.sh,setupJQAssistant.sh,domains/neo4j-management/startNeo4j.sh,resetAndScanChanged.sh,prepareAnalysis.sh,domains/neo4j-management/stopNeo4j.sh,compilations/*.sh,profiles/*.sh,domains/git-history/import/importGitIfChanged.sh,domains/relate-management/setupRelate.sh,domains/relate-management/startRelate.sh,domains/relate-management/stopRelate.sh
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exist on errors within piped commands)
 set -o errexit -o pipefail -o nounset
@@ -72,7 +83,7 @@ LOG_GROUP_END=${LOG_GROUP_END:-"::endgroup::"} # Prefix to end a log group. Defa
 # Function to display script usage
 usage() {
   local exitCode="${1:-1}"
-  echo "Usage: $0 [--report <type>] [--profile <name>] [--domain <name>] [--exclude-domain <list>] [--explore] [--keep-running] [--help]"
+  echo "Usage: $0 [--report <type>] [--profile <name>] [--domain <name>] [--exclude-domain <list>] [--graph-database <name>] [--explore] [--keep-running] [--help]"
   echo ""
   echo "Options:"
   echo "  --report <type>           Report compilation to run. Default: All"
@@ -86,14 +97,17 @@ usage() {
   echo "  --exclude-domain <list>   Comma-separated list of domain names to skip. Default (no --domain): anomaly-detection,node-embeddings,graph-algorithms"
   echo "                            Default (with --domain): empty (no exclusions). Pass \"\" to skip nothing."
   echo "                            Exported as ANALYSIS_DOMAINS_TO_SKIP."
+  echo "  --graph-database <name>   Graph database to use. Default: Neo4j. Supported: Neo4j, Relate."
+  echo "                            Relate: skips jQAssistant and Neo4j, requires *.scip.json in indices/."
+  echo "                            Exported as GRAPH_DATABASE for downstream scripts."
   echo "  --skip-jqassistant        (RECOMMENDED for SCIP) Skip jQAssistant download, setup, and scan."
   echo "                            Use for SCIP index analysis (*.scip.json in indices/) without Java/TypeScript artifacts."
   echo "                            Exports SKIP_JQASSISTANT=true for downstream scripts."
   echo "                            Also sets IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=full unless explicitly overridden."
   echo "                            When no --domain is specified, 'java' domain is disabled (requires jQAssistant)."
   echo "                            Override with --domain java to run java analysis anyway."
-  echo "  --explore                 Skip report generation and keep Neo4j running for manual exploration."
-  echo "  --keep-running            Keep Neo4j running after the analysis completes."
+  echo "  --explore                 Skip report generation and keep Neo4j (or Relate) running for manual exploration."
+  echo "  --keep-running            Keep Neo4j (or Relate) running after the analysis completes."
   echo "  --help                    Print this usage information and exit."
   echo ""
   echo "Environment variables (optional, overrideable):"
@@ -115,6 +129,10 @@ usage() {
   echo "    # Run all domains (override default exclusions)"
   echo "  $0 --skip-jqassistant --report Csv"
   echo "    # SCIP index or git-only analysis without jQAssistant"
+  echo "  $0 --graph-database Relate --report Csv"
+  echo "    # SCIP index analysis with Relate (requires indices/*.scip.json)"
+  echo "  $0 --graph-database Relate --domain cyclic-dependencies --report Csv --keep-running"
+  echo "    # Cyclic dependency CSV reports with Relate"
   echo "  $0 --help"
   echo "    # Print this help and exit 0"
   exit "${exitCode}"
@@ -124,6 +142,7 @@ usage() {
 analysisReportCompilation="All"
 settingsProfile="Default"
 selectedAnalysisDomain=""
+graphDatabase="Neo4j"
 exploreMode=false
 keepRunning=false
 skipJQAssistant=false
@@ -161,6 +180,14 @@ while [[ $# -gt 0 ]]; do
     --skip-jqassistant)
       skipJQAssistant=true
       ;;
+    --graph-database)
+      if is_missing_value_parameter "$1" "$2"; then
+        echo "analyze: Error: --graph-database requires a value (Neo4j or Relate)."
+        usage
+      fi
+      graphDatabase="$2"
+      shift
+      ;;
     --explore)
       exploreMode=true
       ;;
@@ -194,6 +221,15 @@ while [[ $# -gt 0 ]]; do
   esac
   shift || true # ignore error when there are no more arguments
 done
+
+# Validate --graph-database value
+case "${graphDatabase}" in
+  Neo4j|Relate) ;;
+  *)
+    echo "analyze: Error: --graph-database value '${graphDatabase}' is not supported. Supported values: Neo4j, Relate."
+    usage
+    ;;
+esac
 
 # Assure that the analysis report compilation only consists of letters and numbers
 if ! [[ ${analysisReportCompilation} =~ ^[-[:alnum:]]+$ ]]; then
@@ -257,10 +293,18 @@ if [ ! -d "${ARTIFACTS_DIRECTORY}" ] && [ ! -d "${SOURCE_DIRECTORY}" ] && [ -z "
     exit 1
 fi
 
+# Relate requires SCIP indices — it creates the database via admin import, not from Java artifacts
+if [ "${graphDatabase}" = "Relate" ] && [ -z "${has_scip_indices}" ]; then
+    echo "analyze: Error: --graph-database Relate requires SCIP index files (*.scip.json) in ${INDICES_DIRECTORY}/." >&2
+    echo "analyze: Relate does not support Java artifact scanning (jQAssistant). Provide SCIP indices first." >&2
+    exit 1
+fi
+
 echo "${LOG_GROUP_START}Start Analysis"
 echo "analyze: analysisReportCompilation=${analysisReportCompilation}"
 echo "analyze: settingsProfile=${settingsProfile}"
 echo "analyze: selectedAnalysisDomain=${selectedAnalysisDomain}"
+echo "analyze: graphDatabase=${graphDatabase}"
 echo "analyze: exploreMode=${exploreMode}"
 echo "analyze: keepRunning=${keepRunning}"
 echo "analyze: skipJQAssistant=${skipJQAssistant}"
@@ -326,6 +370,21 @@ if ${skipJQAssistant} && [ -z "${ANALYSIS_DOMAIN}" ]; then
   fi
 fi
 
+# When GRAPH_DATABASE=Relate, auto-exclude domains that require Neo4j GDS or jQAssistant.
+# These domains cannot function with Relate and would error or produce misleading results.
+if [ "${graphDatabase}" = "Relate" ] && [ -z "${ANALYSIS_DOMAIN}" ]; then
+  for relate_incompatible_domain in java anomaly-detection archetypes graph-algorithms node-embeddings; do
+    if [[ ",${resolvedExcludedDomains}," != *",${relate_incompatible_domain},"* ]]; then
+      if [ -z "${resolvedExcludedDomains}" ]; then
+        resolvedExcludedDomains="${relate_incompatible_domain}"
+      else
+        resolvedExcludedDomains="${resolvedExcludedDomains},${relate_incompatible_domain}"
+      fi
+    fi
+  done
+  echo "analyze: Automatically excluded GDS/jQAssistant domains for Relate: java,anomaly-detection,archetypes,graph-algorithms,node-embeddings"
+fi
+
 # Validate excluded domain names (explicit --exclude-domain only). Fail-fast like --domain does.
 if ${excludeDomainsExplicitlySet} && [ -n "${resolvedExcludedDomains}" ]; then
   IFS=',' read -ra excludedDomainNamesToCheck <<< "${resolvedExcludedDomains}"
@@ -346,11 +405,13 @@ if [ -n "${ANALYSIS_DOMAIN}" ] && [ -n "${resolvedExcludedDomains}" ]; then
   fi
 fi
 
-# Export resolved exclusion list so compilation scripts can filter domains
+# Export GRAPH_DATABASE and resolved exclusion list so compilation scripts can filter domains
+export GRAPH_DATABASE="${graphDatabase}"
 export ANALYSIS_DOMAINS_TO_SKIP="${resolvedExcludedDomains}"
 export ANALYSIS_DOMAIN
 export INDICES_DIRECTORY
 export TEMPORARY_REPORTS_DIRECTORY
+echo "analyze: GRAPH_DATABASE=${GRAPH_DATABASE}"
 echo "analyze: ANALYSIS_DOMAINS_TO_SKIP=${ANALYSIS_DOMAINS_TO_SKIP}"
 echo "analyze: INDICES_DIRECTORY=${INDICES_DIRECTORY}"
 echo "analyze: TEMPORARY_REPORTS_DIRECTORY=${TEMPORARY_REPORTS_DIRECTORY}"
@@ -378,34 +439,59 @@ echo "${LOG_GROUP_END}"
 export SKIP_JQASSISTANT="${skipJQAssistant}"
 echo "analyze: SKIP_JQASSISTANT=${SKIP_JQASSISTANT}"
 
+# When GRAPH_DATABASE=Relate, force jQAssistant skip (Relate does not support jQAssistant).
+if [ "${GRAPH_DATABASE}" = "Relate" ] && ! ${skipJQAssistant}; then
+  skipJQAssistant=true
+  export SKIP_JQASSISTANT=true
+  echo "analyze: Warning: jQAssistant is not supported with Relate. Skipping jQAssistant setup and scan."
+fi
+
 # When --skip-jqassistant is set, default git import method to "full" (not "plugin").
 # The "plugin" method requires jQAssistant, which is unavailable when jQAssistant is skipped.
 # This is only applied if IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT is not already explicitly set in the environment.
-if ${skipJQAssistant}; then
+if ${skipJQAssistant} && [ "${GRAPH_DATABASE}" != "Relate" ]; then
   if [ -z "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" ]; then
     export IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT="full"
     echo "analyze: IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=full (automatically set because --skip-jqassistant is used)"
   fi
 fi
 
+# When GRAPH_DATABASE=Relate, default git import method to relate-git-to-graph.
+if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+  if [ -z "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" ]; then
+    export IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT="relate-git-to-graph"
+    echo "analyze: IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=relate-git-to-graph (automatically set for Relate)"
+  fi
+fi
+
 # Setup Tools
 echo "${LOG_GROUP_START}Setup Tools"
-source "${DOMAINS_DIRECTORY}/neo4j-management/setupNeo4j.sh"
+if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+  source "${DOMAINS_DIRECTORY}/relate-management/setupRelate.sh"
+  echo "analyze: Skipping Neo4j setup (GRAPH_DATABASE=Relate)."
+else
+  source "${DOMAINS_DIRECTORY}/neo4j-management/setupNeo4j.sh"
+fi
 if ! ${skipJQAssistant}; then
   source "${SCRIPTS_DIR}/setupJQAssistant.sh"
 else
   echo "analyze: Skipping jQAssistant setup (--skip-jqassistant is set)."
 fi
 
-# Pre-start bulk SCIP import (fast path when DB is empty and neo4j-admin is available)
+# Pre-start bulk SCIP import (fast path when DB is empty and neo4j-admin is available).
+# Only for Neo4j — Relate's admin import runs in the SCIP import step (after setup).
 # Only attempt when --skip-jqassistant is set, since resetAndScanChanged.sh would invalidate the import
 # by deleting the SCIP change detection hash. Also requires SCIP index files and domain not skipped.
 scip_index_file_prestart=$(find "${INDICES_DIRECTORY}" -maxdepth 1 -name '*.scip.json' -type f 2>/dev/null | head -1 || true)
-if [ -n "${scip_index_file_prestart}" ] && [[ ",${ANALYSIS_DOMAINS_TO_SKIP}," != *",scip-index-import,"* ]] && ${skipJQAssistant}; then
+if [ -n "${scip_index_file_prestart}" ] && [[ ",${ANALYSIS_DOMAINS_TO_SKIP}," != *",scip-index-import,"* ]] && ${skipJQAssistant} && [ "${GRAPH_DATABASE}" != "Relate" ]; then
     source "${DOMAINS_DIRECTORY}/scip-index-import/importScipIndexDataWithAdminImport.sh"
 fi
 
-source "${DOMAINS_DIRECTORY}/neo4j-management/startNeo4j.sh"
+if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+  echo "analyze: Skipping Neo4j start (GRAPH_DATABASE=Relate). Relate is queried via CLI."
+else
+  source "${DOMAINS_DIRECTORY}/neo4j-management/startNeo4j.sh"
+fi
 echo "${LOG_GROUP_END}"
 
 # Scan and analyze artifacts when they were changed
@@ -450,7 +536,13 @@ source "${SCRIPTS_DIR}/prepareAnalysis.sh"
 echo "${LOG_GROUP_END}"
 
 if ${exploreMode}; then
-  echo "analyze: Explore mode activated. Report generation will be skipped. Neo4j keeps running."
+  if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+    echo "analyze: Explore mode activated. Starting Relate server for interactive exploration."
+    source "${DOMAINS_DIRECTORY}/relate-management/startRelate.sh"
+    echo "analyze: Relate server is running. Report generation will be skipped."
+  else
+    echo "analyze: Explore mode activated. Report generation will be skipped. Neo4j keeps running."
+  fi
   exit 0
 fi
 
@@ -469,11 +561,19 @@ else
 fi
 echo "${LOG_GROUP_END}"
 
-# Stop Neo4j at the end (unless --keep-running is set)
+# Stop graph database at the end (unless --keep-running is set)
 echo "${LOG_GROUP_START}Finishing Analysis"
 if ${keepRunning}; then
-  echo "analyze: Neo4j will keep running (--keep-running is set)."
+  if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+    echo "analyze: Relate will keep running (--keep-running is set)."
+  else
+    echo "analyze: Neo4j will keep running (--keep-running is set)."
+  fi
 else
-  source "${DOMAINS_DIRECTORY}/neo4j-management/stopNeo4j.sh"
+  if [ "${GRAPH_DATABASE}" = "Relate" ]; then
+    echo "analyze: Relate is CLI-based — no server to stop."
+  else
+    source "${DOMAINS_DIRECTORY}/neo4j-management/stopNeo4j.sh"
+  fi
 fi
 echo "${LOG_GROUP_END}"

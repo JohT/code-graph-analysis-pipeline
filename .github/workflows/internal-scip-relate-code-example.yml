@@ -1,0 +1,151 @@
+name: SCIP Index Relate Code Example - Smoke Test
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.txt'
+      - '!requirements.txt'
+      - '**/*.css'
+      - '**/*.html'
+      - '**/*.js'
+      - '**/*.gv'
+      - '**/*.svg'
+      - '.gitignore'
+      - '.gitattributes'
+      - 'renovate.json'
+      - 'renovate-presets/**'
+      - 'changelogTemplate.mustache'
+      - '**.code-workspace'
+      - '.github/workflows/*.yml'
+      - '!.github/workflows/internal-scip-relate-code-example.yml'
+      - 'domains/anomaly-detection/documentation/renderArchitecture.sh'
+      - 'scripts/analysis/renderDocumentationGraphs.sh'
+  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.txt'
+      - '!requirements.txt'
+      - '**/*.css'
+      - '**/*.html'
+      - '**/*.js'
+      - '**/*.gv'
+      - '**/*.svg'
+      - '.gitignore'
+      - '.gitattributes'
+      - 'renovate.json'
+      - 'renovate-presets/**'
+      - 'changelogTemplate.mustache'
+      - '**.code-workspace'
+      - '.github/workflows/*.yml'
+      - '!.github/workflows/internal-scip-relate-code-example.yml'
+      - 'domains/anomaly-detection/documentation/renderArchitecture.sh'
+      - 'scripts/analysis/renderDocumentationGraphs.sh'
+
+jobs:
+
+  prepare-scip-and-git-source:
+    runs-on: ubuntu-latest
+    outputs:
+      analysis-name: ${{ steps.set-analysis-name.outputs.analysis-name }}
+      indices-upload-name: ${{ steps.set-indices-upload-name.outputs.indices-upload-name }}
+      source-repository-branch: ${{ env.REACT_ROUTER_VERSION }}
+
+    env:
+      PROJECT_NAME: react-router
+      # Version variables below are covered by renovate.json configuration
+      REACT_ROUTER_VERSION: 7.18.7
+      SCIP_VERSION: 0.10.0
+
+    steps:
+      - name: (Prepare SCIP + Git) Checkout GIT repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set output variable 'analysis-name'
+        id: set-analysis-name
+        run: echo "analysis-name=${{ env.PROJECT_NAME }}-scip-git-relate-${{ env.REACT_ROUTER_VERSION }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set source path variable
+        run: echo "SOURCE_PATH=temp/${{ steps.set-analysis-name.outputs.analysis-name }}/source/${{ env.PROJECT_NAME }}-${{ env.REACT_ROUTER_VERSION }}" >> "$GITHUB_ENV"
+
+      - name: Setup temp directory if missing
+        run: mkdir -p ./temp
+
+      - name: Setup Cache for "temp/downloads" folder
+        uses: actions/cache@v6
+        with:
+          path: ./temp/downloads
+          key:
+            ${{ runner.os }}-${{ hashFiles('**/*.sh') }}
+
+      - name: Download react-router ${{ env.REACT_ROUTER_VERSION }} with shallow (200) git history
+        working-directory: temp
+        run: |
+          mkdir -p ${{ steps.set-analysis-name.outputs.analysis-name }}
+          cd ${{ steps.set-analysis-name.outputs.analysis-name }}
+          ./../../scripts/downloader/downloadReactRouter.sh ${{ env.REACT_ROUTER_VERSION }} 200
+
+      - name: (Prepare SCIP + Git) Detect node version file .nvmrc in react-router
+        working-directory: ${{ env.SOURCE_PATH }}
+        run: echo "nodeVersionFileDetected=$(if [ -f ".nvmrc" ]; then echo "true"; else echo "false"; fi)" >> $GITHUB_ENV
+
+      - name: (Prepare SCIP + Git) Setup Node.js with version in .nvmrc for react-router
+        if: env.nodeVersionFileDetected == 'true'
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: ${{ env.SOURCE_PATH }}/.nvmrc
+
+      - name: (Prepare SCIP + Git) Setup Node.js (long-term support version fallback, no .nvmrc) for react-router
+        if: env.nodeVersionFileDetected != 'true'
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 'lts/*'
+
+      - name: (Prepare SCIP + Git) Setup pnpm for react-router
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ env.SOURCE_PATH }}/package.json
+          run_install: false
+
+      - name: (Prepare SCIP + Git) Install pnpm dependencies for react-router
+        working-directory: ${{ env.SOURCE_PATH }}
+        run: pnpm install --frozen-lockfile --strict-peer-dependencies
+
+      - name: (Prepare SCIP + Git) Install scip CLI
+        run: ./domains/scip-index-import/examples/installScipCli.sh
+
+      - name: (Prepare SCIP + Git) Generate SCIP index with scip-typescript using createScipIndexTypescript script
+        run: |
+          ./scripts/examples/createScipIndexTypescript.sh temp/${{ steps.set-analysis-name.outputs.analysis-name }}/source/react-router-${{ env.REACT_ROUTER_VERSION }} --pnpm-workspaces
+
+      - name: (Prepare SCIP + Git) Generate ARTIFACT_UPLOAD_ID
+        run: echo "ARTIFACT_UPLOAD_ID=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c 10)" >> $GITHUB_ENV
+
+      - name: Set output variable 'indices-upload-name'
+        id: set-indices-upload-name
+        run: echo "indices-upload-name=${{ steps.set-analysis-name.outputs.analysis-name }}-scip-indices-${{ env.ARTIFACT_UPLOAD_ID }}" >> "$GITHUB_OUTPUT"
+
+      - name: (Prepare SCIP + Git) Upload SCIP JSON index as artifact
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.set-indices-upload-name.outputs.indices-upload-name }}
+          path: ${{ env.SOURCE_PATH }}/index.scip.json
+
+  analyze-code-graph-with-relate:
+    needs: [prepare-scip-and-git-source]
+    uses: ./.github/workflows/public-analyze-code-graph.yml
+    with:
+      analysis-name: ${{ needs.prepare-scip-and-git-source.outputs.analysis-name }}
+      indices-upload-name: ${{ needs.prepare-scip-and-git-source.outputs.indices-upload-name }}
+      source-repository: https://github.com/remix-run/react-router.git
+      source-repository-branch: react-router@${{ needs.prepare-scip-and-git-source.outputs.source-repository-branch }}
+      source-repository-history-only: 'true'
+      # Relate: skip jQAssistant and Neo4j, use Relate graph database, only Csv reports for speed
+      analysis-arguments: "--graph-database Relate --report Csv"
+      # Since Relate doesn't support all domains (especially not those that require Graph Data Science), we skip the run-all-domains flag
+      #run-all-domains: true

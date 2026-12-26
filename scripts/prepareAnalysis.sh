@@ -18,8 +18,8 @@ IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRES
 SCRIPTS_DIR=${SCRIPTS_DIR:-$( CDPATH=. cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P )} # Repository directory containing the shell scripts
 echo "prepareAnalysis: SCRIPTS_DIR=${SCRIPTS_DIR}"
 
-# Check if environment variable is set
-if [ -z "${NEO4J_INITIAL_PASSWORD}" ]; then
+# Check if environment variable is set — not required for Relate (no password needed for CLI mode)
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ] && [ -z "${NEO4J_INITIAL_PASSWORD:-}" ]; then
     echo "prepareAnalysis: Error: Requires environment variable NEO4J_INITIAL_PASSWORD to be set first. Use 'export NEO4J_INITIAL_PASSWORD=<your-own-password>'."
     exit 1
 fi
