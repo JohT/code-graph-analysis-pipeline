@@ -25,7 +25,7 @@ echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: CONVERT_SCIP_ADMIN_CROS
 
 readonly CROSS_FILE_SCRIPT="${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}/convertScipIndexToCsvForNeo4jCrossFileImport.sh"
 
-# Detect miller binary
+# Detect miller binary (auto-install if needed)
 MILLER_BIN="${MILLER_BIN:-}"
 TOOLS_DIR=${TOOLS_DIR:-"./tools"}
 if [ -z "${MILLER_BIN}" ]; then
@@ -34,8 +34,12 @@ if [ -z "${MILLER_BIN}" ]; then
     elif command -v mlr >/dev/null 2>&1; then
         MILLER_BIN="mlr"
     else
-        echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: miller (mlr) not found. Install via: bash ${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}/installMiller.sh" >&2
-        exit 1
+        echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Miller not found. Installing..."
+        bash "${CONVERT_SCIP_ADMIN_CROSS_FILE_SCRIPT_DIR}/installMiller.sh" || {
+            echo "convertScipIndexToCsvForNeo4jAdminCrossFileImport: Error: Could not install miller" >&2
+            exit 1
+        }
+        MILLER_BIN="${TOOLS_DIR}/miller/mlr"
     fi
 fi
 readonly MILLER_BIN
