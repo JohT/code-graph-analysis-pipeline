@@ -49,7 +49,7 @@ on:
 # Requires the secret NEO4J_INITIAL_PASSWORD to be configured
 jobs:
   prepare-code-to-analyze:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       analysis-name: ${{ steps.set-analysis-name.outputs.analysis-name }}
       project-version: ${{ env.AXON_FRAMEWORK_VERSION }}

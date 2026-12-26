@@ -155,7 +155,7 @@ on:
 
 jobs:
   analyze-code-graph:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     outputs:
       uploaded-analysis-results-artifact-name: ${{ steps.set-analysis-results-artifact-name.outputs.uploaded-analysis-results-artifact-name }}
     strategy:

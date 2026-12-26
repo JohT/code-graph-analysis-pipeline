@@ -18,7 +18,7 @@ on:
 
 jobs:
   run-python-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
     - name: Checkout GIT Repository
