@@ -1,42 +1,44 @@
 ---
 name: start-new-analysis
-description: Use when user wants to start a new code analysis, analyze Java, TypeScript, or multi-language (SCIP) project, set up a new analysis workspace, or run code-graph-analysis-pipeline for the first time on a project.
+description: Use when user wants to start a new code analysis, analyze Java, TypeScript, or multi-language (SCIP) project, set up a new analysis workspace, or run code-graph-analysis-pipeline for the first time on a project. Supports both Neo4j and Relate backends.
 ---
 
 # Start New Analysis
 
 Sets up, runs new analysis end-to-end.
 
-**Prereq:** Run all commands from repo root (`code-graph-analysis-pipeline/`). Requires `NEO4J_INITIAL_PASSWORD` set.
+**Prereq:** Run from repo root (`code-graph-analysis-pipeline/`). Requires `NEO4J_INITIAL_PASSWORD` set.
 
 ---
 
-## Step 1 — Choose Path
+## Step 1 — Choose Path & Backend
 
-Ask: "Analyze pre-built example or custom project?"
+Ask: "Analyze pre-built example, custom project, or SCIP with Relate?"
 
-| Option | Project |
-|--------|---------|
-| AxonFramework | Java event-sourcing library |
-| ReactRouter | TypeScript UI routing library |
-| ReactRouterScip | TypeScript via SCIP index (no jQAssistant) |
-| Custom | Any project (Java, TypeScript, or multi-language via SCIP) |
+| Option | Backend | Project |
+|--------|---------|---------|
+| AxonFramework | Neo4j | Java event-sourcing library |
+| ReactRouter | Neo4j | TypeScript UI routing library |
+| ReactRouterScip | Neo4j+SCIP | TypeScript via SCIP index |
+| Custom Neo4j | Neo4j | Any Java/TypeScript project |
+| Custom Relate | Relate | Multi-language SCIP-only |
 
-If **AxonFramework**, **ReactRouter**, or **ReactRouterScip**: skip Steps 4–6, go straight to Step 2 → 3 → [Example Script](#example-scripts).
-If **Custom**: follow all steps.
+If **example project**: skip Steps 4–6 → [Example Scripts](#example-scripts).
+If **Custom Neo4j**: follow all steps.
+If **Custom Relate**: follow Steps 2–3, then 5b–7 (skip jQAssistant/TypeScript in Step 5).
 
 ---
 
 ## Step 2 — Neo4j Password
 
-Ask: "Local run on own machine? If yes, I can set `NEO4J_INITIAL_PASSWORD` — provide password. Otherwise, run `export NEO4J_INITIAL_PASSWORD=<password>` in terminal and confirm when done."
+Ask: "Local run? If yes, provide password. Otherwise, run `export NEO4J_INITIAL_PASSWORD=<password>` and confirm."
 
-If user provides password:
+If provided:
 ```shell
 export NEO4J_INITIAL_PASSWORD=<provided-password>
 ```
 
-> **Security warning:** Only accept the password directly in agent context when the user explicitly confirms this is a local run on their own machine. Never log, echo, or display the password value after setting it.
+**Warning:** Only accept password when user confirms local run. Never log/display it after setting.
 
 ---
 
@@ -49,57 +51,53 @@ Run from repo root:
 
 | Result | Action |
 |--------|--------|
-| `Neo4j not running` | proceed |
-| `Neo4j running in <path>` | **warn**: data from different projects will mix. Ask user to stop it: `cd <workspace> && ./stopNeo4j.sh`. Only continue after confirmed stopped. |
+| `not running` | proceed |
+| `running in <path>` | ⚠️ warn: will mix data. Ask user: `cd <path> && ./stopNeo4j.sh`, confirm when done |
 
 ---
 
-## Step 3b — Check Compatibility + Advise Report Type
+## Step 3b — Check Compatibility
 
 Run from repo root:
 ```shell
 ./scripts/checkCompatibility.sh
 ```
 
-Read output and advise report type:
+**Recommend `--report` based on output:**
 
-| Output | Recommended flag |
-|--------|-----------------|
-| ❌ on required deps (java, git, curl, jq…) | Fix missing deps first — analysis will fail |
-| ✅ required, but ❌/⚠️ on Python env (conda/venv) or python/pip | `--report Csv` |
-| ✅ required + ✅ Python env + ✅ python/pip | `--report Python` (no PDF) or full (no flag) |
-| ✅ npx/npm or dot | add `--report Visualization` or run full |
+| Status | Flag |
+|--------|------|
+| ❌ required deps missing | fix first—analysis fails |
+| ✅ required, ❌/⚠️ Python | `--report Csv` |
+| ✅ all | `--report Python` or full |
+| ✅ + GraphViz/npx | add `--report Visualization` |
 
-Tell user recommended `--report` flag, reason. Confirm before proceeding.
+Confirm recommendation before proceeding.
 
 ---
 
 ## Example Scripts
 
-**AxonFramework** — ask for optional version (omit = latest):
+**AxonFramework** (optional version, e.g., 5.0.3):
 ```shell
-./scripts/examples/analyzeAxonFramework.sh [<version>] --report <flag>
+./scripts/examples/analyzeAxonFramework.sh [<version>] --report Csv
 ```
-Example: `./scripts/examples/analyzeAxonFramework.sh 5.0.3 --report Csv`
 
-**ReactRouter** — ask for optional version (omit = latest):
+**ReactRouter** (optional version, e.g., 7.5.0):
 ```shell
-./scripts/examples/analyzeReactRouter.sh [<version>] --report <flag>
+./scripts/examples/analyzeReactRouter.sh [<version>] --report Csv
 ```
-Example: `./scripts/examples/analyzeReactRouter.sh 7.5.0 --report Csv`
 
-**ReactRouterScip** (TypeScript via SCIP index, no jQAssistant) — ask for optional version (omit = latest):
+**ReactRouterScip** (TypeScript, SCIP-only, no jQAssistant):
 ```shell
 ./scripts/examples/analyzeReactRouterScip.sh [<version>] --report Csv
 ```
-Example: `./scripts/examples/analyzeReactRouterScip.sh 7.5.0 --report Csv`
-Uses `--skip-jqassistant`. Git history via `git log`. `--report Csv` recommended.
 
-Both scripts: auto-detect latest if omitted, call `init.sh`, download artifacts, run `analyze.sh`. No further steps — skip to [Step 7](#step-7--start-analysis).
+Auto-detect latest if version omitted. Skip Steps 4–6, go to Step 7.
 
 ---
 
-## Step 4 — Initialize (Custom Only)
+## Step 4 — Initialize Custom Project
 
 From **repo root**:
 ```shell
@@ -107,123 +105,116 @@ From **repo root**:
 cd temp/<name>
 ```
 
-Creates `artifacts/`, `source/`, forwarding scripts (`analyze.sh`, `startNeo4j.sh`, `stopNeo4j.sh`) in workspace.
+Creates `artifacts/`, `source/`, `indices/` directories + forwarding scripts.
 Fails if `NEO4J_INITIAL_PASSWORD` not set.
 
 ---
 
-## Step 5 — Add Code to Analyze (Custom Only)
+## Step 5 — Add Code (Custom Neo4j Only)
 
-Ask: "Project Java, TypeScript, or both?"
+Ask: "Java, TypeScript, both, or SCIP index?"
 
 ### Java
 
-Ask: "Copy manually, symlink, or download from Maven Central?"
-
-Option A — Copy/move manually:
+Option A — Copy/symlink manually:
 ```shell
 cp /path/to/*.jar temp/<name>/artifacts/
 ```
 
-Option B — Symlink:
+Option B — Download from Maven (from `temp/<name>`):
 ```shell
-ln -s /absolute/path/to/file.jar temp/<name>/artifacts/
+./../../scripts/downloadMavenArtifact.sh -g <groupId> -a <artifactId> -v <version>
 ```
-
-Option C — Download from Maven Central (from `temp/<name>`):
-```shell
-./../../scripts/downloadMavenArtifact.sh -g <groupId> -a <artifactId> -v <version> [-t jar]
-```
-Example: `-g org.axonframework -a axon-messaging -v 4.10.0`
 
 ### TypeScript
 
-Option A — Download via helper (clone + dep install, from `temp/<name>`):
+Option A — Download helper (from `temp/<name>`):
 ```shell
 ./../../scripts/downloader/downloadTypescriptProject.sh \
-  --url <git-clone-url> \
-  --version <version> \
-  [--tag <git-tag>] \
-  [--packageManager npm|pnpm|yarn]
+  --url <repo-url> --version <version>
 ```
 
-Option B — Clone manually into `source/` (from `temp/<name>`):
+Option B — Clone manually to `source/`:
 ```shell
-git clone <repo-url> ./source/<project-name>
-# shallow clone (no git history):
-git clone --depth 1 <repo-url> ./source/<project-name>
-# symlink:
-ln -s /absolute/path/to/project ./source/<project-name>
+git clone <repo-url> ./source/<name>
+# or symlink:
+ln -s /absolute/path ./source/<name>
 ```
 
-Install JS/TS deps:
+Install deps:
 ```shell
-cd source/<project-name> && npm install   # or: pnpm install / yarn install
-cd ../..
+cd source/<name> && npm install && cd ../..
 ```
 
-### SCIP Index (multi-language: Python, C++, Go, Rust, TypeScript, Java)
+### SCIP Index
 
-The pipeline imports pre-built `.scip.json` index files. Generate them **outside** this pipeline using a SCIP indexer for your language. See `SCIP.md` in project root for details. The pipeline does not install SCIP indexers.
-
-Place `.scip.json` files in the `indices/` directory (from `temp/<name>`):
+Generate `.scip.json` **outside** pipeline (see SCIP.md). Place in `indices/`:
 ```shell
-mkdir -p indices
-cp /path/to/*.scip.json ./indices/
+mkdir -p indices && cp /path/to/*.scip.json ./indices/
 ```
 
-Use `--skip-jqassistant` in Step 7 — jQAssistant is not needed for SCIP-only workflows.
-Non-Java projects (no `.jar` artifacts) should also skip jQAssistant.
+Use `--skip-jqassistant` in Step 7 for SCIP-only.
 
 ---
 
-## Step 6 — Git History (Custom Only, Optional)
+## Step 5b — Git History (Optional)
 
-Ask: "Include git history analysis (change frequency, author stats)?"
+Ask: "Include git analysis (commits, authors, change frequency)?"
 
-If yes: git repo must be in `source/`. If not already cloned (from `temp/<name>`):
+If yes, ensure repo in `source/`:
 ```shell
 # Full history:
-git clone <repo-url> ./source/<project-name>
-# Bare clone (Java only, no source needed):
-git clone --bare <repo-url> ./source/<project-name>.git
+git clone <repo-url> ./source/<name>
+# Bare (Java only, no source needed):
+git clone --bare <repo-url> ./source/<name>.git
 ```
 
-Default import mode: `plugin` (jQAssistant handles automatically — recommended for Java/TypeScript, not for SCIP).
-Override with env var if needed:
+Default: `plugin` mode (jQAssistant, Neo4j). Override if needed:
 
-| `IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT` | Effect |
-|--------------------------------------------|--------|
-| `plugin` | default, recommended for Java/TypeScript via jQAssistant |
+| `IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT` | Use |
+|-------------------------------------------|-----|
+| `plugin` | default for Neo4j + jQAssistant |
+| `full` | CSV via git log—use for `--skip-jqassistant` or Relate |
+| `aggregated` | monthly summary—smaller dataset |
 | `none` | skip git import |
-| `aggregated` | monthly summary, smaller dataset |
-| `full` | all commits via `git log` CSV — default for `--skip-jqassistant`, ideal for SCIP/non-Java projects |
-
-> **SCIP/non-Java:** When `--skip-jqassistant` is set, `full` mode is used automatically unless overridden.
 
 ```shell
-export IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=none   # example: disable
+export IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=full  # example
 ```
+
+**Relate auto-uses `full` mode.**
+
+---
+
+## Step 6 — Backend Choice (Custom Only)
+
+**Neo4j (default):** Proceed to Step 7.
+**Relate (SCIP-only):** Requires `.scip.json` in `indices/`. Skips jQAssistant, excludes GDS domains (anomaly-detection, archetypes, graph-algorithms, node-embeddings, java). Only CSV/Markdown reports.
 
 ---
 
 ## Step 7 — Start Analysis
 
 Use recommended `--report` from Step 3b. Run from `temp/<name>`:
+
+### Neo4j (default)
 ```shell
 ./analyze.sh --report Csv
 ```
 
-| Flag | Requires | Use when |
-|------|----------|----------|
-| `--report Csv` | nothing extra | data only, fastest |
-| `--report Python` | Python + Conda/venv | charts, no PDF |
+### Relate (SCIP-only)
+```shell
+./analyze.sh --graph-database Relate --report Csv
+```
+
+| Flag | Requires | Use |
+|------|----------|-----|
+| `--report Csv` | nothing | data-only, fastest |
+| `--report Python` | Python+Conda/venv | charts, no PDF |
 | `--report Visualization` | GraphViz or npx | graph images |
-| `--explore` | nothing | manual Neo4j exploration only |
+| `--explore` | nothing | manual exploration only |
+| `--keep-running` | — | skip DB stop (rerun reports faster) |
+| `--domain <name>` | — | single domain only |
+| `--skip-jqassistant` | — | SCIP-only (Neo4j only, not Relate) |
 
-After analysis: `http://localhost:7474/browser` — user: `neo4j`, password from Step 2.
-
-**Optional flags:**
-- `--keep-running` — Neo4j stays up after analysis (useful for rerunning reports)
-- `--domain <name>` — single domain only (e.g. `anomaly-detection`, `git-history`)
-- `--skip-jqassistant` — skip jQAssistant for SCIP-only or non-Java analysis. Sets git import to `full` mode, excludes java domain.
+After analysis: **Neo4j:** `http://localhost:7474/browser` (user: `neo4j`, password from Step 2). **Relate:** CLI-based, see reports in workspace.
