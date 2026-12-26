@@ -161,8 +161,7 @@ jobs:
     strategy:
       matrix:
         include:
-        - os: ubuntu-22.04
-          java: 25
+        - java: 25
           python-version: 3.12
           miniforge: 24.9.0-0
     steps:
