@@ -202,6 +202,7 @@ jobs:
         uses: astral-sh/setup-uv@v8.3.2
         with:
           python-version: ${{ matrix.python-version }}
+          ignore-nothing-to-cache: true
 
       - name: (Python Setup) Use version ${{ matrix.python-version }} with Conda package manager Miniforge
         if: inputs.python-package-manager == 'conda'

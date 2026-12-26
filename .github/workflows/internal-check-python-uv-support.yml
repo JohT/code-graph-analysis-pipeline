@@ -27,6 +27,7 @@ jobs:
       uses: astral-sh/setup-uv@v8.3.2
       with:
         python-version: ${{ matrix.python-version }}
+        ignore-nothing-to-cache: true
 
     - name: (uv Setup) Sync dependencies from lockfile
       run: uv sync --frozen
