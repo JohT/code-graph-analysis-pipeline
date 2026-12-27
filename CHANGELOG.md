@@ -2,6 +2,17 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.0.7 - Fix Neo4j startup and improve Miller download
+
+### 🐛 Bug Fixes
+
+* **Fix Neo4j startup before admin import** - Admin import now ensures Neo4j is properly stopped before attempting import, preventing conflicts when running multiple analyses. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/724
+* **Improve Miller download reliability** - Miller download handles network issues and unset variables more gracefully. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/723
+
+### 🔧 Other Changes
+
+* Update GitHub Actions runner to ubuntu-24.04. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/722
+
 ## v6.0.6 - Fix git history chart computation with large datasets
 
 ### 🐛 Bug Fixes
