@@ -58,11 +58,27 @@ source "${SCRIPTS_DIR}/operatingSystemFunctions.sh"
 # Include functions to check or wait for the database to be ready like isDatabaseQueryable.
 source "${NEO4J_MANAGEMENT_DIR}/waitForNeo4jHttpFunctions.sh"
 
+# Prints the process IDs listening to the Neo4j HTTP port (one per line). Prints nothing on Windows.
+getPortListenerProcessIds() {
+    if isWindows; then
+        return 0
+    fi
+    lsof -t -i:"${NEO4J_HTTP_PORT}" -sTCP:LISTEN 2>/dev/null || true
+}
+
+# Returns success if any process is listening to the Neo4j HTTP port.
+isPortListenedTo() {
+    [ -n "$(getPortListenerProcessIds)" ]
+}
+
 # Check if Neo4j is stopped (not running) using a temporary NEO4J_HOME environment variable that points to the current installation
+# A failing query (e.g. wrong password) doesn't prove that nothing is running. Also check for a listening process.
 isDatabaseReady=$(isDatabaseQueryable)
-if [ "${isDatabaseReady}" = "false" ]; then
+if [ "${isDatabaseReady}" = "false" ] && ! isPortListenedTo; then
     echo "stopNeo4j: ${neo4j_directory} already stopped"
     exit 0
+elif [ "${isDatabaseReady}" = "false" ]; then
+    echo "stopNeo4j: Database not queryable, but a process is listening to port ${NEO4J_HTTP_PORT}. Trying to stop it."
 else
     if isWindows; then
         echo "stopNeo4j: IMPORTANT on Windows: Please close the console window or stop the service manually where ${neo4j_directory} is running."
@@ -104,6 +120,10 @@ else
                 kill -KILL "${pid}" 2>/dev/null || true
             } || true
         done
+        if isPortListenedTo; then
+            echo "stopNeo4j: Error: A process is still listening on port ${NEO4J_HTTP_PORT} after all attempts to stop it."
+            exit 1
+        fi
     else
         echo "stopNeo4j: No processes listening to port ${NEO4J_HTTP_PORT} detected. Assuming Neo4j is stopped."
     fi

@@ -8,7 +8,10 @@
 #   - Neo4j v4 (not supported)
 #   - neo4j-admin binary absent or not executable
 #   - CSV conversion or admin import command fails
-# If fallback occurs, Neo4j is started by analyze.sh's startNeo4j.sh step, and LOAD CSV runs post-start.
+# Exception: Fails fast (non-zero exit, no fallback) if Neo4j cannot be stopped. Importing into a running
+# database produces silently incorrect results, so this is a hard requirement. User must stop Neo4j manually
+# and retry. If fallback occurs from other conditions, Neo4j is started by analyze.sh's startNeo4j.sh step,
+# and LOAD CSV runs post-start.
 # Requires convertScipIndexToCsvForNeo4jAdminImport.sh, detectChangedFiles.sh, operatingSystemFunctions.sh.
 
 # Fail on any error ("-e" = exit on first error, "-o pipefail" exit on errors within piped commands)
@@ -92,13 +95,10 @@ function try_admin_import() {
     local neo4j_stop_script="${SCIP_ADMIN_IMPORT_SCRIPT_DIR}/../../neo4j-management/stopNeo4j.sh"
     if [ -f "${neo4j_stop_script}" ]; then
         echo "importScipIndexDataWithAdminImport: Checking if Neo4j is running..."
-        # Suppress output to keep logs clean; stopNeo4j already echoes what it's doing
-        # Only source if needed (if Neo4j happens to be running from a previous session)
-        if NEO4J_EDITION="${NEO4J_EDITION}" NEO4J_VERSION="${NEO4J_VERSION}" TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" bash "${neo4j_stop_script}" &>/dev/null; then
-            : # Successfully stopped (or was already stopped)
-        else
-            # If stopNeo4j fails, log it but continue (might fail for OS-specific reasons like Windows)
-            echo "importScipIndexDataWithAdminImport: Note: Could not verify Neo4j stopped state. Continuing with admin import."
+        # Fail fast: importing into the database of a still running Neo4j instance leads to silently wrong results.
+        if ! NEO4J_EDITION="${NEO4J_EDITION}" NEO4J_VERSION="${NEO4J_VERSION}" TOOLS_DIRECTORY="${TOOLS_DIRECTORY}" bash "${neo4j_stop_script}" >&2; then
+            echo "importScipIndexDataWithAdminImport: Error: Could not stop Neo4j. Admin import requires a stopped database. Stop Neo4j manually and retry." >&2
+            return 1
         fi
     fi
 
