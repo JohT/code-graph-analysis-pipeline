@@ -2,7 +2,7 @@
 
 # Installs miller (mlr) command-line tool for RFC 4180 CSV/JSON/TSV processing. Downloads pre-built binary from GitHub releases into TOOLS_DIR/miller. Caches the downloaded tarball in SHARED_DOWNLOADS_DIRECTORY (default: ../downloads relative to cwd).
 
-MILLER_VERSION=${MILLER_VERSION:-"6.24.0"} # Miller release version for RFC 4180 CSV processing
+MILLER_VERSION=${MILLER_VERSION:-"6.25.0"} # Miller release version for RFC 4180 CSV processing
 TOOLS_DIR=${TOOLS_DIR:-"./tools"} # Parent directory for miller installation
 # Derive scripts directory from this script's location (domains/scip-index-import/ → repo root → scripts/)
 SCRIPTS_DIR=${SCRIPTS_DIR:-$( CDPATH=. cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." >/dev/null && pwd -P )/scripts}
