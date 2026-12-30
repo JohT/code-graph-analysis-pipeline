@@ -282,6 +282,45 @@
       "extractVersionTemplate": "^v?(?<version>.*)$"
     },
     {
+      "description": "Update GIT_TO_GRAPH_EXTENSION_VERSION constant in the Relate git history import script",
+      "customType": "regex",
+      "fileMatch": [
+        "^domains/git-history/import/[^/]*\\.sh$"
+      ],
+      "matchStrings": [
+        "GIT_TO_GRAPH_EXTENSION_VERSION:-\\\"?(?<currentValue>.*?)\\\""
+      ],
+      "depNameTemplate": "git-to-graph",
+      "packageNameTemplate": "relatedb/relate",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^relate-extensions-git-to-graph-(?<version>.*)$"
+    },
+    {
+      "description": "Update RELATE_VERSION constant in relate-management shell scripts",
+      "customType": "regex",
+      "fileMatch": [
+        "^domains/relate-management/[^/]*\\.sh$"
+      ],
+      "matchStrings": [
+        "RELATE_VERSION:-\\\"?(?<currentValue>.*?)\\\""
+      ],
+      "depNameTemplate": "relatedb/relate",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    },
+    {
+      "description": "Update pinned SHA-256 checksums of the Relate binaries in setupRelate.sh",
+      "customType": "regex",
+      "fileMatch": [
+        "^domains/relate-management/setupRelate\\.sh$"
+      ],
+      "matchStrings": [
+        "\"(?<currentValue>v\\d+\\.\\d+\\.\\d+):relate-[a-z0-9.-]+\"\\) echo \"(?<currentDigest>[a-f0-9]{64})\""
+      ],
+      "depNameTemplate": "relatedb/relate",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
       "description": "Update MILLER_VERSION constant in shell scripts",
       "customType": "regex",
       "fileMatch": [

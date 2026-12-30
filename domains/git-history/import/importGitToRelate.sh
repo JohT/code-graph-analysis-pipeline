@@ -28,6 +28,7 @@ GIT_VALIDATION_QUERIES_DIR="${GIT_HISTORY_IMPORT_DIR}/../queries/validation"
 # Overrideable defaults
 SOURCE_DIRECTORY=${SOURCE_DIRECTORY:-"source"}
 IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT=${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-"relate-git-to-graph"}
+GIT_TO_GRAPH_EXTENSION_VERSION=${GIT_TO_GRAPH_EXTENSION_VERSION:-"0.14.0"} # Pinned version of the git-to-graph Relate extension. Updated by Renovate.
 
 # RELATE_BIN and RELATE_DATABASE must be provided by the caller or environment
 RELATE_BIN=${RELATE_BIN:-}
@@ -78,14 +79,15 @@ echo "importGitToRelate:   Database: ${RELATE_DATABASE}"
 echo "importGitToRelate:   Import mode: ${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}"
 echo "importGitToRelate:   Relate: ${RELATE_BIN}"
 
-# Step 1: Install git-to-graph extension if not already installed.
+# Step 1: Install the pinned git-to-graph extension version if it is not already installed.
 # Extensions are installed globally in ~/.config/relate/extensions/.
-log_step "1" "Ensuring git-to-graph extension is installed..."
-if "${RELATE_BIN}" extension list 2>/dev/null | grep -q "^git-to-graph"; then
-    echo "importGitToRelate: git-to-graph extension already installed."
+# Pinning keeps the imported schema stable. Installing a different version replaces the installed one.
+log_step "1" "Ensuring git-to-graph extension ${GIT_TO_GRAPH_EXTENSION_VERSION} is installed..."
+if "${RELATE_BIN}" extension list 2>/dev/null | grep "^git-to-graph" | grep -qF "${GIT_TO_GRAPH_EXTENSION_VERSION}"; then
+    echo "importGitToRelate: git-to-graph extension ${GIT_TO_GRAPH_EXTENSION_VERSION} already installed."
 else
-    echo "importGitToRelate: Installing git-to-graph extension (requires network)..."
-    "${RELATE_BIN}" extension install git-to-graph
+    echo "importGitToRelate: Installing git-to-graph extension ${GIT_TO_GRAPH_EXTENSION_VERSION} (requires network)..."
+    "${RELATE_BIN}" extension install git-to-graph --version "${GIT_TO_GRAPH_EXTENSION_VERSION}"
 fi
 
 # Step 2: Import each git repository found under source/.

@@ -96,6 +96,7 @@ running Relate database:
 | Variable | Default | Description |
 | -------- | ------- | ----------- |
 | `RELATE_VERSION` | `1.7.0` | Relate version to install |
+| `RELATE_SHA256` | _(pinned in `setupRelate.sh`)_ | Expected SHA-256 of the downloaded binary. Needed when `RELATE_VERSION` differs from the pinned version |
 | `TOOLS_DIRECTORY` | `tools` | Directory for database installations |
 | `SHARED_DOWNLOADS_DIRECTORY` | `../downloads` | Shared download cache directory |
 | `RELATE_BIN` | _(exported by setupRelate.sh)_ | Path to the Relate binary |

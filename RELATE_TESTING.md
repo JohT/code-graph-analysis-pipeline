@@ -62,6 +62,9 @@ properties remain unavailable.
 - **Date properties**: `timestamp_unix`, `date`, `createdAtEpoch` and `lastModificationAtEpoch` are derived from the
   commit timestamps (`Set_git_log_file_dates.cypher` is shared with the CSV import). Since `git-to-graph` has no change types,
   deleted files are not marked and the creation date is the first imported commit.
+- **Pinned extension**: The `git-to-graph` extension version is pinned (`GIT_TO_GRAPH_EXTENSION_VERSION` in
+  `importGitToRelate.sh`) and updated by Renovate, so a new extension release can't silently change the imported schema.
+  `relate extension install` verifies its signature and SHA-256 against the signed channel index.
 - **LOAD CSV file size limit**: Relate enforces an 8 MiB per-file limit on LOAD CSV. Direct
   import of large git log CSV files is not viable. The `git-to-graph` extension avoids this
   limitation by importing directly from the git repository.
