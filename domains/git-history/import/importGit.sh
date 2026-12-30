@@ -338,6 +338,9 @@ importAggregatedGitLog() {
 
 commonPostGitImport() {
   echo "importGit: Creating relationships to nodes with matching file names..."
+  # The "name" and "extension" properties of git files are required to match them with code files.
+  # On the first run, "prepareAnalysis.sh" adds them only after this import.
+  execute_cypher "${SCRIPTS_DIR}/../cypher/General_Enrichment/Add_file_name_and_extension.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_Java.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_Typescript.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_SCIP.cypher"
