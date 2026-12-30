@@ -47,7 +47,6 @@
 #  - At least one Java or TypeScript code artifact must be scanned and imported.
 #  - If no data is present the script exits with code 0 without generating any files.
 
-import os
 import sys
 import argparse
 from pathlib import Path
@@ -58,7 +57,11 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")  # Non-interactive backend — required for headless script execution
 import matplotlib.pyplot as plot
-from neo4j import GraphDatabase, Driver
+from neo4j import Driver
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "graph-database-connection"))
+
+from graphDatabaseConnection import connect_to_graph_database as connect_to_selected_graph_database  # noqa: E402
 
 SCRIPT_NAME = "overviewCharts"
 
@@ -148,34 +151,13 @@ def parse_parameters() -> Parameters:
 
 # ── Neo4j connectivity ────────────────────────────────────────────────────────
 
-def get_graph_database_driver(neo4j_uri: str, verbose: bool) -> Driver:
-    """Connect to the configured graph database and return a verified driver.
-
-    Uses RELATE_BOLT_URI and RELATE_DATABASE when GRAPH_DATABASE=Relate,
-    otherwise connects to Neo4j using neo4j_uri and NEO4J_INITIAL_PASSWORD.
-    """
-    graph_database = os.environ.get("GRAPH_DATABASE", "Neo4j")
-    if graph_database == "Relate":
-        bolt_uri = os.environ.get("RELATE_BOLT_URI", "bolt://127.0.0.1:7692")
-        relate_database = os.environ.get("RELATE_DATABASE")
-        if not relate_database:
-            raise EnvironmentError("RELATE_DATABASE environment variable must be set when GRAPH_DATABASE=Relate.")
-        user, password = Path(relate_database + ".auth-token").read_text(encoding="utf-8").strip().split(":", 1)
-    else:
-        bolt_uri = neo4j_uri
-        user = "neo4j"
-        password = os.environ.get("NEO4J_INITIAL_PASSWORD") or ""
-        if not password:
-            print(
-                f"{SCRIPT_NAME}: Error: NEO4J_INITIAL_PASSWORD environment variable must be set",
-                file=sys.stderr,
-            )
-            raise ValueError("NEO4J_INITIAL_PASSWORD environment variable is required to connect to Neo4j")
-    driver = GraphDatabase.driver(uri=bolt_uri, auth=(user, password))
-    driver.verify_connectivity()
-    if verbose:
-        print(f"{SCRIPT_NAME}: Connected to {graph_database} at {bolt_uri}")
-    return driver
+def get_graph_database_driver(neo4j_uri: str) -> Driver:
+    """Connect to the configured graph database and return a verified driver."""
+    try:
+        return connect_to_selected_graph_database(neo4j_uri)
+    except ValueError as error:
+        print(f"{SCRIPT_NAME}: Error: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 # ── Query helpers ─────────────────────────────────────────────────────────────
@@ -950,7 +932,7 @@ def main() -> None:
     queries_directory = Path(__file__).parent / "queries" / "overview"
     parameters.report_directory.mkdir(parents=True, exist_ok=True)
 
-    driver = get_graph_database_driver(parameters.neo4j_uri, parameters.verbose)
+    driver = get_graph_database_driver(parameters.neo4j_uri)
     try:
         generate_general_charts(driver, queries_directory, parameters.report_directory, parameters.verbose)
         generate_java_charts(driver, queries_directory, parameters.report_directory, parameters.verbose)

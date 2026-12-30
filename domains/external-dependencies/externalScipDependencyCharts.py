@@ -24,6 +24,8 @@ from typing import LiteralString, cast, TYPE_CHECKING
 
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "graph-database-connection"))
+
 if TYPE_CHECKING:
     from neo4j.driver import Driver
 
@@ -97,40 +99,15 @@ def parse_parameters() -> Parameters:
 
 
 def connect_to_graph_database() -> Driver:
-    """Connect to the configured graph database and return a verified driver.
+    """Connect to the configured graph database and return a verified driver."""
+    # Imported lazily so that the chart functions can be used without the Neo4j driver installed.
+    from graphDatabaseConnection import connect_to_graph_database as connect_to_selected_graph_database
 
-    Uses RELATE_BOLT_URI and RELATE_DATABASE when GRAPH_DATABASE=Relate,
-    otherwise connects to Neo4j using NEO4J_INITIAL_PASSWORD.
-    """
-    from neo4j import GraphDatabase
-
-    graph_database = os.environ.get("GRAPH_DATABASE", "Neo4j")
-    if graph_database == "Relate":
-        bolt_uri = os.environ.get("RELATE_BOLT_URI", "bolt://127.0.0.1:7692")
-        relate_database = os.environ.get("RELATE_DATABASE")
-        if not relate_database:
-            print(
-                f"{SCRIPT_NAME}: RELATE_DATABASE environment variable must be set when GRAPH_DATABASE=Relate.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        user, password = Path(relate_database + ".auth-token").read_text(encoding="utf-8").strip().split(":", 1)
-    else:
-        bolt_uri = "bolt://localhost:7687"
-        user = "neo4j"
-        password = os.environ.get("NEO4J_INITIAL_PASSWORD") or ""
-        if not password:
-            print(
-                f"{SCRIPT_NAME}: Environment variable NEO4J_INITIAL_PASSWORD must be set and non-empty "
-                "before connecting to Neo4j.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-
-    graph_driver = GraphDatabase.driver(uri=bolt_uri, auth=(user, password))
-    graph_driver.verify_connectivity()
-    print(f"{SCRIPT_NAME}: Successfully connected to {graph_database} at {bolt_uri}")
-    return graph_driver
+    try:
+        return connect_to_selected_graph_database()
+    except ValueError as error:
+        print(f"{SCRIPT_NAME}: Error: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 def load_query_results(cypher_file_path: str, verbose: bool, driver: Driver) -> pd.DataFrame:
