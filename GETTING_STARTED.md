@@ -156,7 +156,7 @@ When a source directory with a `.git` folder is present, git history is automati
 
 ## SCIP Index Analysis with Relate
 
-For lightweight SCIP analysis without Neo4j Graph Data Science features (anomaly detection, embeddings, etc.), use the Relate graph database backend. Relate requires SCIP indices and does not support jQAssistant scanning.
+For lightweight SCIP analysis, use the Relate graph database backend. Relate requires SCIP indices and does not support jQAssistant, Neo4j Graph Data Science or APOC.
 
 1. Place `.scip.json` file(s) in `indices/`.
 2. Optionally, place the repository in `source/` for git history analysis.
@@ -166,7 +166,7 @@ For lightweight SCIP analysis without Neo4j Graph Data Science features (anomaly
    ./../../scripts/analysis/analyze.sh --graph-database Relate --report Csv
    ```
 
-Supported report types: `Csv`, `Markdown`. Domains requiring Neo4j Graph Data Science (anomaly-detection, archetypes, graph-algorithms, node-embeddings) and the java domain are automatically excluded. See [domains/relate-management/README.md](./domains/relate-management/README.md) for Relate details.
+Reports that need Neo4j Graph Data Science or APOC are skipped. The domains anomaly-detection, archetypes, graph-algorithms, node-embeddings and java are automatically excluded. See [domains/relate-management/README.md](./domains/relate-management/README.md) for Relate details.
 
 ## :octocat: GitHub Actions
 

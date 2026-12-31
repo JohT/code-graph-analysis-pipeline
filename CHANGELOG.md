@@ -2,6 +2,36 @@
 
 This document describes the changes to the Code Graph Analysis Pipeline. The changes are grouped by version and date. The latest version is at the top.
 
+## v6.1.0 - Lightweight graph database Relate
+
+### :sparkles: Highlight: Analyze your code with Relate
+
+The pipeline now supports [Relate](https://relatedb.ai), a lightweight and file-based graph database. It runs as a single binary without a Java Virtual Machine, and no password needs to be configured. This makes it an exciting new way to explore multi-language code bases with [SCIP](./SCIP.md) indices:
+
+```shell
+analyze.sh --graph-database Relate --report Csv
+```
+
+Neo4j remains the default and the fully featured choice. Relate support is experimental. It requires SCIP indices and does not support jQAssistant. Reports that need Neo4j Graph Data Science or APOC are skipped. See [Relate Management](./domains/relate-management/README.md) to get started. Give it a try!
+
+### 🚀 Features
+
+* **Relate as alternative graph database** - The new option `--graph-database Relate` installs, starts and stops Relate automatically and imports SCIP indices and git history. Downloads are pinned and verified, and Renovate keeps them up to date. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+
+### 🐛 Bug Fixes
+
+* **Link git files to code files on the first run** - File names are now set before the linking, so the first analysis of a workspace no longer misses these relationships. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+* **Fix change detection on macOS with LibreSSL** - Changed files are detected again. The first run after the update may scan and import once more. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+* **Keep variables across report scripts** - Report compilations no longer run their report scripts in a subshell, so variables are inherited correctly. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+
+### 🔧 Other Changes
+
+* Python charts and notebooks share one graph database connection. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+* The agent skill to start a new analysis supports Relate. by @JohT in https://github.com/JohT/code-graph-analysis-pipeline/pull/721
+* Updated Miller to v6.25.0 (dependency update). by @renovate in https://github.com/JohT/code-graph-analysis-pipeline/pull/725
+* Updated Renovate to v45.56.4 (dependency update). by @renovate in https://github.com/JohT/code-graph-analysis-pipeline/pull/726
+* Regenerated the reference documentation in commits ac9172bbe, cd9153aea, ab59788f8, 87a5a5769.
+
 ## v6.0.7 - Fix Neo4j startup and improve Miller download
 
 ### 🐛 Bug Fixes

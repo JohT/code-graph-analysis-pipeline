@@ -37,6 +37,7 @@ Curious? Explore the examples at [code-graph-analysis-examples](https://github.c
 
 ### :newspaper: News
 
+- December 2026: :tada: Version 6.1.0 introduces support for [Relate](https://relatedb.ai), a lightweight graph database for SCIP-based analysis (experimental). Try it with `--graph-database Relate`. See [CHANGELOG.md](./CHANGELOG.md).
 - November 2026: Version 6.0.0 introduces cross-file SCIP analysis as the new default, full symbol support (functions, variables, fields), Minimum Feedback Arc Set (MFAS) for cyclic dependency resolution, and Strongly Connected Component (SCC) graph visualizations. Neo4j v4 and the legacy `kind-level` SCIP import mode are deprecated. See [CHANGELOG.md](./CHANGELOG.md).
 - November 2026: Migrated to [Neo4j 2026.x](https://neo4j.com/docs/upgrade-migration-guide/current/version-2025-2026/upgrade) and Java 25.
 - October 2026: Version 5.0.0 introduces multi-language support via [SCIP](https://github.com/sourcegraph/scip) (Semantic Code Intelligence Protocol). Analyze Python, C++, Go, Rust, TypeScript, and Java using pre-built SCIP index files. See [CHANGELOG.md](./CHANGELOG.md).

@@ -87,7 +87,7 @@ The [analyze.sh](./scripts/analysis/analyze.sh) command comes with these command
 
 - `--report Csv` only generates CSV reports. This speeds up the report generation and doesn't depend on Python or any other related dependencies. The default value is `All` to generate all reports. `DatabaseCsvExport` exports the whole graph database as a CSV file (performance intense, check if there are security concerns first).
 
-- `--graph-database Neo4j` (default) or `--graph-database Relate` selects the graph database backend. **Neo4j** (default) is fully featured with jQAssistant Java/TypeScript scanning, all report types, and Neo4j Graph Data Science. **Relate** is an alternative lightweight backend suitable for SCIP index analysis (multi-language) and focused reports. When using Relate: jQAssistant is skipped, domains requiring Neo4j GDS (anomaly-detection, archetypes, graph-algorithms, node-embeddings) and java domain are auto-excluded, only CSV and Markdown reports are supported, and git history uses a specialized import method. Relate requires `.scip.json` files in `indices/`; analysis will fail without them.
+- `--graph-database Neo4j` (default) or `--graph-database Relate` selects the graph database backend. **Neo4j** (default) is fully featured with jQAssistant Java/TypeScript scanning, Neo4j Graph Data Science, and APOC. **Relate** is an alternative lightweight backend suitable for SCIP index analysis (multi-language). Relate does not support jQAssistant, Neo4j Graph Data Science (GDS) or APOC. Reports that need GDS or APOC are skipped, the domains anomaly-detection, archetypes, graph-algorithms, node-embeddings and java are excluded, and git history uses a specialized import method. Relate requires `.scip.json` files in `indices/`; analysis will fail without them.
 
 - `--profile Neo4jv4` uses the deprecated long term support (June 2023) version v4.4.x of Neo4j and suitable compatible versions of plugins and jQAssistant. **Deprecated in v6. Neo4j v4 will be removed in v7. Migrate to Neo4j v5 or the latest version.** Without specifying a profile, the newest versions will be used. Other profiles can be found in the directory [scripts/profiles](./scripts/profiles/).
 
@@ -205,7 +205,7 @@ To skip specific domains during analysis (e.g., skip anomaly-detection and node-
 
 #### Analyze SCIP index files with Relate
 
-To analyze pre-built [SCIP](https://scip-code.org) index files using the lightweight Relate database backend (no jQAssistant, no Neo4j Graph Data Science, CSV and Markdown reports only):
+To analyze pre-built [SCIP](https://scip-code.org) index files using the lightweight Relate database backend (no jQAssistant, no Neo4j Graph Data Science, no APOC):
 
 ```shell
 ./../../scripts/analysis/analyze.sh --graph-database Relate --report Csv

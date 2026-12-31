@@ -19,7 +19,7 @@ The pipeline supports multi-language static code analysis via [SCIP](https://git
 
 1. You generate a SCIP index **outside the pipeline** (see workflow below).
 2. You place the `.scip.json` file(s) in the `indices/` directory of your analysis workspace.
-3. `analyze.sh` detects the files automatically and imports them into Neo4j before running reports.
+3. `analyze.sh` detects the files automatically and imports them into the graph database before running reports. Neo4j is the default. [Relate](#lightweight-analysis-with-relate) is a lightweight alternative.
 
 The pipeline creates `:SCIP:SemanticCodeIndexInternalType`, `:SCIP:SemanticCodeIndexFunction`, `:SCIP:SemanticCodeIndexVariable`, `:SCIP:SemanticCodeIndexField`, and `:SCIP:SemanticCodeIndexExternalType` nodes with `DEPENDS_ON` relationships. Module-level functions (TypeScript, Go, Python), module-level variables and constants, and class or interface fields are extracted as `:SCIP:SemanticCodeIndexFunction`, `:SCIP:SemanticCodeIndexVariable`, and `:SCIP:SemanticCodeIndexField` nodes alongside types and contribute to the same module dependency graph. Types, functions, variables, and fields share the `:SemanticCodeIndexInternalSymbol` unified label, compatible with archetype, cyclic dependency, and external dependency analyses.
 
@@ -110,6 +110,16 @@ See [`.github/workflows/internal-scip-java-code-example.yml`](.github/workflows/
 Version 0.13.x changed to `org.scip-code:scip-java` and introduced a Coursier bash wrapper bug on Linux.
 Do not upgrade `SCIP_JAVA_VERSION` without verifying the bug is resolved.
 
+## Lightweight Analysis with Relate
+
+[Relate](https://relatedb.ai) is a file-based graph database that runs without a Java Virtual Machine (experimental support). Use it to analyze SCIP indices without setting up Neo4j:
+
+```shell
+analyze.sh --graph-database Relate --report Csv
+```
+
+Relate supports only the `cross-file` import mode. Analyses that need Neo4j Graph Data Science or APOC are skipped. See [domains/relate-management/README.md](./domains/relate-management/README.md) for details.
+
 ## Multiple Index Files
 
 Place multiple `.scip.json` files in `indices/` to import several codebases at once:
@@ -176,7 +186,7 @@ scip print --json index.scip > index.scip.json
 
 ## Performance
 
-For the **initial import** (empty database), the pipeline uses `neo4j-admin database import full` **before Neo4j starts** when all conditions are met (Neo4j v5+, `neo4j-admin` executable, indices changed). This writes the native store format directly. Measurably faster than LOAD CSV for large indices.
+This section applies to Neo4j. For the **initial import** (empty database), the pipeline uses `neo4j-admin database import full` **before Neo4j starts** when all conditions are met (Neo4j v5+, `neo4j-admin` executable, indices changed). This writes the native store format directly. Measurably faster than LOAD CSV for large indices.
 
 The pipeline automatically:
 
