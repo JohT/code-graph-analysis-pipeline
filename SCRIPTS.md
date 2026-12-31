@@ -38,6 +38,7 @@ Script | Directory | Description
 [createGitLogData.sh](./domains/git-history/import/createGitLogData.sh) | import | Uses git log to create two CSV files for multi-pass import:
 [importGit.sh](./domains/git-history/import/importGit.sh) | import | Coordinates the import of git data from the given --source directory where one ore more git repositories are located and the value of the environment variable IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT.
 [importGitIfChanged.sh](./domains/git-history/import/importGitIfChanged.sh) | import | Runs importGit.sh only when source/ contents changed since the last successful import, using SHA-based change detection.
+[importGitToRelate.sh](./domains/git-history/import/importGitToRelate.sh) | import | Imports git history from source/ into a Relate database using the git-to-graph first-party extension.
 [gitHistorySummary.sh](./domains/git-history/summary/gitHistorySummary.sh) | summary | Creates a Markdown report summarising all git history analysis results.
 [testCreateGitLogData.sh](./domains/git-history/testCreateGitLogData.sh) | git-history | Tests createGitLogData.sh: CSV header, change types (A/M/D/R), merge commit inclusion,
 [testImportAggregated.sh](./domains/git-history/testImportAggregated.sh) | git-history | Tests aggregated git log import: validation CSV parsing, query file existence, and gitHistoryCsv.sh suffix logic.
@@ -77,10 +78,16 @@ Script | Directory | Description
 [overviewMarkdown.sh](./domains/overview/overviewMarkdown.sh) | overview | This script is dynamically triggered by "MarkdownReports.sh" when report "All" or "Markdown" are enabled.
 [overviewPython.sh](./domains/overview/overviewPython.sh) | overview | Generates overview charts as SVG files by executing overviewCharts.py.
 [overviewSummary.sh](./domains/overview/summary/overviewSummary.sh) | summary | Creates a Markdown report summarising overview metrics: node label and relationship type
+[convertRelateQueryResponse.sh](./domains/relate-management/convertRelateQueryResponse.sh) | relate-management | Provides a function to convert responses of Relate's HTTP Query API into the format of Neo4j's HTTP API,
+[setupRelate.sh](./domains/relate-management/setupRelate.sh) | relate-management | Installs (downloads, extracts) a local Relate Graph Database (https://relatedb.ai).
+[startRelate.sh](./domains/relate-management/startRelate.sh) | relate-management | Starts the Relate Graph Database server (HTTP and Bolt protocols) in the background.
+[stopRelate.sh](./domains/relate-management/stopRelate.sh) | relate-management | Stops the background Relate Graph Database server started by startRelate.sh.
+[testConvertRelateQueryResponse.sh](./domains/relate-management/testConvertRelateQueryResponse.sh) | relate-management | Tests convertRelateQueryResponse.sh. Does not require a running Relate server.
 [convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh](./domains/scip-index-import/convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh) | scip-index-import | Converts SCIP JSON index files (*.scip.json) to neo4j-admin import CSVs in IMPORT_DIRECTORY.
 [convertScipIndexToCsvForNeo4jAdminImport.sh](./domains/scip-index-import/convertScipIndexToCsvForNeo4jAdminImport.sh) | scip-index-import | Converts SCIP JSON index files (*.scip.json) in INDICES_DIRECTORY to neo4j-admin import CSVs in IMPORT_DIRECTORY.
 [convertScipIndexToCsvForNeo4jCrossFileImport.sh](./domains/scip-index-import/convertScipIndexToCsvForNeo4jCrossFileImport.sh) | scip-index-import | Converts SCIP JSON index files (*.scip.json) in INDICES_DIRECTORY to Neo4j import CSVs in IMPORT_DIRECTORY.
 [convertScipIndexToCsvForNeo4jImport.sh](./domains/scip-index-import/convertScipIndexToCsvForNeo4jImport.sh) | scip-index-import | Converts SCIP JSON index files (*.scip.json) in INDICES_DIRECTORY to Neo4j import CSVs in IMPORT_DIRECTORY.
+[enrichScipIndexData.sh](./domains/scip-index-import/enrichScipIndexData.sh) | scip-index-import | Creates the SCIP structure (files, modules, artifacts and their relationships) and enriches the imported SCIP nodes and edges.
 [createAxonFrameworkScipIndices.sh](./domains/scip-index-import/examples/createAxonFrameworkScipIndices.sh) | examples | Creates per-module SCIP indices for AxonFramework using scip-java and the scip CLI.
 [createScipIndexFunctionsForJava.sh](./domains/scip-index-import/examples/createScipIndexFunctionsForJava.sh) | examples | Sourced library: provides functions to create per-module SCIP indices for Java Maven projects.
 [installScipCli.sh](./domains/scip-index-import/examples/installScipCli.sh) | examples | Downloads the scip CLI binary to BIN_DIR (default: TOOLS_DIRECTORY/scip-cli within analysis workspace).
@@ -88,10 +95,12 @@ Script | Directory | Description
 [testInstallScipJava.sh](./domains/scip-index-import/examples/testInstallScipJava.sh) | examples | Unit tests for installScipJava.sh.
 [importScipIndexData.sh](./domains/scip-index-import/importScipIndexData.sh) | scip-index-import | Imports SCIP CSV data into Neo4j and enriches it for projection compatibility.
 [importScipIndexDataWithAdminImport.sh](./domains/scip-index-import/importScipIndexDataWithAdminImport.sh) | scip-index-import | Pre-start bulk SCIP import via "neo4j-admin database import full" before Neo4j starts.
+[importScipIndexToRelate.sh](./domains/scip-index-import/importScipIndexToRelate.sh) | scip-index-import | Imports SCIP admin-format CSV files into a Relate database using 'relate import'.
 [installMiller.sh](./domains/scip-index-import/installMiller.sh) | scip-index-import | Installs miller (mlr) command-line tool for RFC 4180 CSV/JSON/TSV processing. Downloads pre-built binary from GitHub releases into TOOLS_DIR/miller. Caches the downloaded tarball in SHARED_DOWNLOADS_DIRECTORY (default: ../downloads relative to cwd).
 [testConvertScipIndexToCsvForNeo4jAdminImport.sh](./domains/scip-index-import/testConvertScipIndexToCsvForNeo4jAdminImport.sh) | scip-index-import | Tests convertScipIndexToCsvForNeo4jAdminImport.sh: validation, CSV columns, multi-file merge, admin-specific fields, anonymous inner classes.
 [testConvertScipIndexToCsvForNeo4jCrossFileImport.sh](./domains/scip-index-import/testConvertScipIndexToCsvForNeo4jCrossFileImport.sh) | scip-index-import | Tests convertScipIndexToCsvForNeo4jCrossFileImport.sh: validation, CSV columns,
 [testConvertScipIndexToCsvForNeo4jImport.sh](./domains/scip-index-import/testConvertScipIndexToCsvForNeo4jImport.sh) | scip-index-import | Tests convertScipIndexToCsvForNeo4jImport.sh: validation, CSV columns, multi-file merge, anonymous inner classes.
+[testImportScipIndexToRelate.sh](./domains/scip-index-import/testImportScipIndexToRelate.sh) | scip-index-import | Tests importScipIndexToRelate.sh rebuild behavior when RELATE_DATABASE already exists.
 [test_node_dedup.sh](./domains/scip-index-import/test_node_dedup.sh) | scip-index-import | Test SCIP index node deduplication for anonymous classes with method-suffixed symbol references.
 [init.sh](./init.sh) |  | Initializes a new analysis project by creating all necessary directories based on the given input parameter with the analysis name. 
 [activateCondaEnvironment.sh](./scripts/activateCondaEnvironment.sh) | scripts | Activates the Conda (Python package manager) environment "codegraph" with all packages needed to run the included Python scripts.
@@ -120,7 +129,7 @@ Script | Directory | Description
 [createScipIndexTypescript.sh](./scripts/examples/createScipIndexTypescript.sh) | examples | Generates a SCIP index for a TypeScript project using scip-typescript (via npx).
 [detectLatestGitTag.sh](./scripts/examples/detectLatestGitTag.sh) | examples | Returns the latest tag of a remote repository given by its url.
 [executeQuery.sh](./scripts/executeQuery.sh) | scripts | Utilizes Neo4j's HTTP API to execute a Cypher query from an input file and provides the results in CSV format.
-[executeQueryFunctions.sh](./scripts/executeQueryFunctions.sh) | scripts | Provides functions to execute Cypher queries using either "executeQuery.sh" or Neo4j's "cypher-shell". 
+[executeQueryFunctions.sh](./scripts/executeQueryFunctions.sh) | scripts | Provides functions to execute Cypher queries using either "executeQuery.sh" (HTTP API of Neo4j or Relate),
 [findPathsToScan.sh](./scripts/findPathsToScan.sh) | scripts | Finds all files and directories to scan and analyze and provides them as comma-separated list.
 [installJavaScriptDependencies.sh](./scripts/installJavaScriptDependencies.sh) | scripts | This script triggers the installation of dependencies for JavaScript projects in the source folder.
 [embedMarkdownIncludes.sh](./scripts/markdown/embedMarkdownIncludes.sh) | markdown | Processes template markdown (sysin) replacing placeholders like "<!-- include:intro.md -->" or "<!-- include:intro.md\|fallback.md -->" with the contents of the specified markdown files. The files to include needs to be in the "includes" subdirectory.
@@ -162,6 +171,7 @@ Script | Directory | Description
 [testCloneGitRepository.sh](./scripts/testCloneGitRepository.sh) | scripts | Tests "cloneGitRepository.sh".
 [testDetectChangedFiles.sh](./scripts/testDetectChangedFiles.sh) | scripts | Tests "detectChangedFiles.sh".
 [testDownloadMavenArtifacts.sh](./scripts/testDownloadMavenArtifacts.sh) | scripts | Tests "downloadMavenArtifacts.sh".
+[testExecuteQueryRouting.sh](./scripts/testExecuteQueryRouting.sh) | scripts | Tests that "executeQueryFunctions.sh" selects the Relate query interface only by RELATE_QUERY_INTERFACE.
 [testFilenameReferences.sh](./scripts/testFilenameReferences.sh) | scripts | Tests: scan all *.sh files (current directory including subdirectories)
 [testInstallJavaScriptDependencies.sh](./scripts/testInstallJavaScriptDependencies.sh) | scripts | Tests "installJavaScriptDependencies.sh".
 [convertQueryResultCsvToGraphVizDotFile.sh](./scripts/visualization/convertQueryResultCsvToGraphVizDotFile.sh) | visualization | Converts a Cypher query result in CSV format to a GraphViz DOT (https://graphviz.org/doc/info/lang.html) file for Visualization including layout templates.
