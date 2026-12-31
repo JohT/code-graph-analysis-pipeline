@@ -47,7 +47,8 @@ echo "gitHistoryCsv: $(date +'%Y-%m-%dT%H:%M:%S%z') Processing git history (mode
 # Select query variant suffix: _csv.cypher files target Git:Log:* nodes (CSV-imported schema).
 # _aggregated.cypher files target the aggregated schema (Git:Log:ChangeSpan, no individual commits).
 # Plugin mode uses the plugin-schema queries without a suffix.
-if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "full" ]; then
+# relate-git-to-graph uses the same schema as full CSV import (_csv suffix) after enrichment.
+if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "full" ] || [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "relate-git-to-graph" ]; then
     CSV_QUERY_SUFFIX="_csv"
 elif [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "aggregated" ]; then
     CSV_QUERY_SUFFIX="_aggregated"
@@ -76,8 +77,13 @@ execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_togeth
 head -n 1001 "${TEMPORARY_REPORT_DIRECTORY}/List_git_files_that_were_changed_together_with_another_file_all.csv" \
     > "${FULL_REPORT_DIRECTORY}/List_git_files_that_were_changed_together_with_another_file.csv"
 
-execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_file_directories_with_commit_statistics${CSV_QUERY_SUFFIX}.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/List_git_file_directories_with_commit_statistics.csv"
+# Directory stats require APOC (apoc.coll.toSet, apoc.coll.flatten, apoc.text.join) — not available on Relate.
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "gitHistoryCsv: Skipping directory commit statistics (APOC not available with Relate)."
+else
+    execute_cypher "${STATISTICS_CYPHER_DIR}/List_git_file_directories_with_commit_statistics${CSV_QUERY_SUFFIX}.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/List_git_file_directories_with_commit_statistics.csv"
+fi
 
 # ── Files per commit distribution ────────────────────────────────────────────
 

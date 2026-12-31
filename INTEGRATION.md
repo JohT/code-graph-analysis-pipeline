@@ -22,6 +22,7 @@ You can find examples in:
 - [internal-typescript-code-analysis.yml](./.github/workflows/internal-typescript-code-analysis.yml)
 - [internal-scip-index-code-example.yml](./.github/workflows/internal-scip-index-code-example.yml) — Tests SCIP index analysis with git history and CSV reports (recommended SCIP use case)
 - [internal-scip-jqassistant-typescript-code-example.yml](./.github/workflows/internal-scip-jqassistant-typescript-code-example.yml) — Tests SCIP combined with jQAssistant TypeScript scanning
+- [internal-scip-relate-code-example.yml](./.github/workflows/internal-scip-relate-code-example.yml) — Tests SCIP analysis with Relate backend for lightweight multi-language analysis
 
 :warning: Note: Workflows with names starting with `internal-` are private and should not be used outside this repository. They may change at any time without notice.
 
@@ -43,7 +44,7 @@ Please use 'include-hidden-files: true' if you also want to upload the git histo
 - **source-repository**: The URL of the source code repository to analyze. This parameter is optional and defaults to an empty string. If provided, it will be used to clone the repository for analysis instead of using the uploaded source code artifact. Currently. only public GitHub repositories are supported.
 - **source-repository-branch**: The branch of the source code repository to analyze. This parameter is optional and defaults to "main". It is only used if the 'source-repository' parameter is provided.
 - **source-repository-history-only**: If set to 'true', only the git history of the source code repository will be cloned for analysis. This parameter is optional and defaults to 'false'. It is only used if the 'source-repository' parameter is provided.
-- **analysis-arguments**: The arguments to pass to the analysis script. This parameter is optional and defaults to '--profile Neo4j-latest-low-memory'. You can find all available options in section [Command Line Options of COMMANDS.md/](./COMMANDS.md#command-line-options).
+- **analysis-arguments**: The arguments to pass to the analysis script. This parameter is optional and defaults to '--profile Neo4j-latest-low-memory'. You can find all available options in section [Command Line Options of COMMANDS.md/](./COMMANDS.md#command-line-options). To use the lightweight Relate backend for SCIP analysis, pass `'--graph-database Relate --report Csv'`.
 - **typescript-scan-heap-memory**: The heap memory size in MB to use for the TypeScript code scans. This value is only used for the TypeScript code scans and is ignored for other scans. This parameter is optional and defaults to '4096'. It will set the environment variable `TYPESCRIPT_SCAN_HEAP_MEMORY` which leads to `NODE_OPTIONS` set to `--max-old-space-size=4096` for TypeScript scans. See [Questions and Answers of README.md](./README.md#thinking-questions--answers) for more information.
 
 The workflow also provides an output parameter:

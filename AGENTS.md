@@ -43,15 +43,20 @@ Writing or editing documentation? See [documentation conventions](./.github/inst
 Main entry: `analyze.sh`. Run from analysis workspace directory. Repo scripts + domains discovered automatically:
 
 ```shell
-# Full analysis
+# Full analysis with Neo4j (default)
 analyze.sh
 
-# Scoped: single domain + report type. Add --keep-running to skip Neo4j stop/start on repeated runs.
+# SCIP index analysis with lightweight Relate backend
+analyze.sh --graph-database Relate --report Csv
+
+# Scoped: single domain + report type. Add --keep-running to skip stop/start on repeated runs.
 analyze.sh --domain <domain-name> --report <report-type> --keep-running
 
 # Skip specific domains during analysis
 analyze.sh --exclude-domain "anomaly-detection,node-embeddings"
 ```
+
+**Graph databases** — Neo4j (default, full featured), Relate (lightweight SCIP-only). See `--graph-database` option.
 
 **Report types** — [scripts/reports/compilations/](./scripts/reports/compilations/): `All` (default), `Csv`, `Python`, `Markdown`, `Visualization`, `DatabaseCsvExport`.
 
@@ -59,9 +64,11 @@ analyze.sh --exclude-domain "anomaly-detection,node-embeddings"
 
 All options: [COMMANDS.md](./COMMANDS.md).
 
-## Neo4j Management
+## Neo4j & Relate Management
 
-Neo4j required. Use [.github/skills/neo4j-management/SKILL.md](./.github/skills/neo4j-management/SKILL.md) to detect, start, stop, configure.
+Neo4j required for default analysis. Relate optional for lightweight SCIP-only analysis.
+- **Neo4j**: Use [.github/skills/neo4j-management/SKILL.md](./.github/skills/neo4j-management/SKILL.md) to detect, start, stop, configure.
+- **Relate**: Auto-setup via `domains/relate-management/setupRelate.sh` when `--graph-database Relate` is used.
 
 ## Domain Entry Points
 

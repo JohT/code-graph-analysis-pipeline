@@ -124,11 +124,27 @@ assemble_git_history_report() {
     local report_include_directory="${FULL_REPORT_DIRECTORY}/${MARKDOWN_INCLUDES_DIRECTORY}"
     mkdir -p "${report_include_directory}"
 
-    # Determine query suffix based on import mode (matches logic in gitHistoryCsv.sh)
+    # Determine query suffix based on import mode (matches logic in gitHistoryCsv.sh).
+    # "full" and "relate-git-to-graph" use the CSV-imported schema (Git:Log:*), "aggregated" its own schema.
     local QUERY_SUFFIX=""
-    if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "aggregated" ]; then
+    if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "full" ] || [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "relate-git-to-graph" ]; then
+        QUERY_SUFFIX="_csv"
+    elif [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" = "aggregated" ]; then
         QUERY_SUFFIX="_aggregated"
     fi
+
+    # Prints the path of the statistics query for the import mode.
+    # Falls back to the query without suffix if there is no variant for the current schema.
+    # Arguments: <query_name_without_suffix_and_extension>
+    statistics_query() {
+        local query_name="${1}"
+        local suffixed_query_file="${GIT_HISTORY_STATISTICS_CYPHER_DIR}/${query_name}${QUERY_SUFFIX}.cypher"
+        if [ -f "${suffixed_query_file}" ]; then
+            echo "${suffixed_query_file}"
+        else
+            echo "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/${query_name}.cypher"
+        fi
+    }
 
     # -- Write front matter ------------------------------------------------
     git_history_front_matter > "${report_include_directory}/GitHistoryReportFrontMatter.md"
@@ -141,11 +157,16 @@ assemble_git_history_report() {
     } > "${report_include_directory}/List_git_files_by_resolved_label_and_extension.md"
 
     # ── Directory commit statistics ────────────────────────────────────────
-
-    {
-        cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_file_directories_with_commit_statistics${QUERY_SUFFIX}.cypher"
-        csv_link "List_git_file_directories_with_commit_statistics.csv"
-    } > "${report_include_directory}/List_git_file_directories_with_commit_statistics.md"
+    # Directory stats require APOC (apoc.coll.toSet, apoc.coll.flatten, apoc.text.join) — not available on Relate.
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        logInfo "Skipping directory commit statistics (APOC not available with Relate)."
+        echo "" > "${report_include_directory}/List_git_file_directories_with_commit_statistics.md"
+    else
+        {
+            cypher_table "$(statistics_query List_git_file_directories_with_commit_statistics)"
+            csv_link "List_git_file_directories_with_commit_statistics.csv"
+        } > "${report_include_directory}/List_git_file_directories_with_commit_statistics.md"
+    fi
 
     {
         include_svgs_matching "${FULL_REPORT_DIRECTORY}" "DirectoryCommitStatistics_*.svg"
@@ -154,13 +175,14 @@ assemble_git_history_report() {
     # ── Co-changed files ──────────────────────────────────────────────────
 
     {
-        cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_together${QUERY_SUFFIX}.cypher"
+        cypher_table "$(statistics_query List_git_files_that_were_changed_together)"
         csv_link "List_git_files_that_were_changed_together.csv"
     } > "${report_include_directory}/List_git_files_that_were_changed_together.md"
 
     # Skip expensive all_in_one queries for aggregated mode - they compute relationships on-the-fly
     # using Git:Commit nodes that don't exist in aggregated mode, making them slow and returning empty results
-    if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" != "aggregated" ]; then
+    # Also skip for Relate - these queries require APOC (apoc.coll.combinations, apoc.coll.sort) not available on Relate.
+    if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT}" != "aggregated" ] && [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
         {
             cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_together_all_in_one.cypher"
             csv_link "List_git_files_that_were_changed_together_all_in_one.csv"
@@ -173,7 +195,7 @@ assemble_git_history_report() {
     fi
 
     {
-        cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_files_that_were_changed_together_with_another_file${QUERY_SUFFIX}.cypher"
+        cypher_table "$(statistics_query List_git_files_that_were_changed_together_with_another_file)"
         csv_link "List_git_files_that_were_changed_together_with_another_file.csv"
     } > "${report_include_directory}/List_git_files_that_were_changed_together_with_another_file.md"
 
@@ -184,7 +206,7 @@ assemble_git_history_report() {
     # ── File change distribution ───────────────────────────────────────────
 
     {
-        cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_files_per_commit_distribution${QUERY_SUFFIX}.cypher"
+        cypher_table "$(statistics_query List_git_files_per_commit_distribution)"
         csv_link "List_git_files_per_commit_distribution.csv"
     } > "${report_include_directory}/List_git_files_per_commit_distribution.md"
 
@@ -217,7 +239,7 @@ assemble_git_history_report() {
     # ── Files by author ────────────────────────────────────────────────────
 
     {
-        cypher_table "${GIT_HISTORY_STATISTICS_CYPHER_DIR}/List_git_files_with_commit_statistics_by_author${QUERY_SUFFIX}.cypher"
+        cypher_table "$(statistics_query List_git_files_with_commit_statistics_by_author)"
         csv_link "List_git_files_with_commit_statistics_by_author.csv"
     } > "${report_include_directory}/List_git_files_with_commit_statistics_by_author.md"
 

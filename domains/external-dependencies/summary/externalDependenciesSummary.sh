@@ -98,9 +98,12 @@ assemble_external_dependencies_report() {
         > "${report_include_directory}/External_package_usage_overall.md"
 
     # -- Java: second-level package grouping (top 20) ---------------------
-    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_overall.cypher" \
-        --output-markdown-table \
-        > "${report_include_directory}/External_second_level_package_usage_overall.md"
+    # Requires APOC (apoc.text.join) — not available on Relate.
+    if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+        execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_overall.cypher" \
+            --output-markdown-table \
+            > "${report_include_directory}/External_second_level_package_usage_overall.md"
+    fi
 
     # -- Java: most spread external packages ------------------------------
     execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_spread.cypher" \
@@ -108,9 +111,12 @@ assemble_external_dependencies_report() {
         > "${report_include_directory}/External_package_usage_spread.md"
 
     # -- Java: external package usage per artifact (sorted) ---------------
-    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_sorted_top.cypher" \
-        --output-markdown-table \
-        > "${report_include_directory}/External_package_usage_per_artifact_sorted_top.md"
+    # Requires APOC (apoc.coll.flatten) — not available on Relate.
+    if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+        execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_sorted_top.cypher" \
+            --output-markdown-table \
+            > "${report_include_directory}/External_package_usage_per_artifact_sorted_top.md"
+    fi
 
     # -- Java: aggregated external package usage per artifact -------------
     execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_package_aggregated.cypher" \

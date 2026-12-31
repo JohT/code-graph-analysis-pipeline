@@ -27,6 +27,7 @@ To run it manually: place `.scip.json` files in `indices/` and execute `importSc
 |--------|---------|
 | [examples/installScipCli.sh](./examples/installScipCli.sh) | Downloads and installs the scip CLI binary (optional if scip is already globally available) |
 | [importScipIndexData.sh](./importScipIndexData.sh) | Full import and enrichment pipeline (sourced by `analyze.sh`). Branches on `SCIP_IMPORT_MODE`. |
+| [enrichScipIndexData.sh](./enrichScipIndexData.sh) | Structure creation, enrichment and verification after the import. Shared by the Neo4j and the Relate import so both end up with the same schema. |
 | [convertScipIndexToCsvForNeo4jCrossFileImport.sh](./convertScipIndexToCsvForNeo4jCrossFileImport.sh) | Cross-file mode (default): converts `*.scip.json` files to `scip_symbol_nodes.csv`, `scip_external_symbol_nodes.csv`, `scip_symbol_edges.csv`, and `scip_projects.csv`. Includes all symbols that participate in cross-file communication: symbols referenced from other files (inbound) and symbols that call symbols in other files (outbound). Symbols confined to a single file are excluded. |
 | [convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh](./convertScipIndexToCsvForNeo4jAdminCrossFileImport.sh) | Cross-file mode admin format: wraps `convertScipIndexToCsvForNeo4jCrossFileImport.sh` and transforms output to `neo4j-admin database import full` format |
 | [convertScipIndexToCsvForNeo4jImport.sh](./convertScipIndexToCsvForNeo4jImport.sh) | Kind-level mode (legacy): converts `*.scip.json` files to type CSVs (`scip_type_nodes.csv`, `scip_type_edges.csv`), function CSVs (`scip_function_nodes.csv`, `scip_function_edges.csv`), variable CSVs (`scip_variable_nodes.csv`, `scip_variable_edges.csv`), and field CSVs (`scip_field_nodes.csv`, `scip_field_edges.csv`) |
@@ -199,6 +200,7 @@ analyze.sh  # Updates artifacts/ → triggers resetAndScan → deletes hash → 
 - **Path:** `indices/scipIndexChangeDetection.sha` (in the analysis workspace's indices directory)
 - **Purpose:** Tracks SHA hash of all files in `indices/` directory
 - **Behavior:** Auto-deleted on graph reset; regenerated after successful import
+- **Relate:** Uses `data/relate-scip.db.scipIndexChangeDetection.sha` next to the Relate database instead, so switching between Neo4j and Relate in one workspace imports into each database. A missing Relate database is always imported.
 
 ## Anonymous Inner Class Support
 

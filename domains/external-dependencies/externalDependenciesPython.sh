@@ -65,11 +65,17 @@ mkdir -p "${FULL_REPORT_DIRECTORY}"
 echo "externalDependenciesPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Starting external dependencies Python chart generation..."
 
 # -- Java Charts -----------------------------------------------------------
-echo "externalDependenciesPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Generating Java charts..."
-time python "${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/externalDependencyCharts.py" \
-    --language Java \
-    --report_directory "${FULL_REPORT_DIRECTORY}" \
-    ${verboseMode}
+# Java analysis uses Neo4j (via jQAssistant); Relate only holds SCIP data.
+# Some Java queries also use apoc.text.join which is not available in Relate.
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+    echo "externalDependenciesPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Generating Java charts..."
+    time python "${EXTERNAL_DEPENDENCIES_SCRIPT_DIR}/externalDependencyCharts.py" \
+        --language Java \
+        --report_directory "${FULL_REPORT_DIRECTORY}" \
+        ${verboseMode}
+else
+    echo "externalDependenciesPython: Skipping Java charts (Java uses Neo4j; Relate holds SCIP data only)."
+fi
 
 # -- TypeScript Charts -----------------------------------------------------
 echo "externalDependenciesPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Generating TypeScript charts..."

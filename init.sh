@@ -84,6 +84,8 @@ createForwardingScript "./../../scripts/analysis/analyze.sh"
 createForwardingScript "./../../domains/neo4j-management/startNeo4j.sh"
 createForwardingScript "./../../domains/neo4j-management/stopNeo4j.sh"
 createForwardingScript "./../../domains/neo4j-management/useNeo4jHighMemoryProfile.sh"
+createForwardingScript "./../../domains/relate-management/startRelate.sh"
+createForwardingScript "./../../domains/relate-management/stopRelate.sh"
 
 source "${SCRIPTS_DIR}/scripts/checkCompatibility.sh"
 

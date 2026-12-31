@@ -75,6 +75,7 @@ Here's a quick visual reference for the steps you'll follow:
   - Generate a SCIP index for your project (see [SCIP.md](./SCIP.md) for instructions).
   - Place the `.scip.json` file(s) in the `indices/` directory. The pipeline detects and imports them automatically.
   - When analyzing SCIP indices without Java/TypeScript artifacts (no jQAssistant scan needed), use `--skip-jqassistant` to skip jQAssistant download, setup, and scan. See [SCIP Index Analysis Without jQAssistant](#scip-index-analysis-without-jqassistant) below.
+  - **For lightweight Relate backend:** Use `--graph-database Relate` for a focused SCIP analysis without Neo4j Graph Data Science features. See [SCIP Index Analysis with Relate](#scip-index-analysis-with-relate) below.
 
 - **For git history:**
   - Create a symbolic link inside the `source` directory that points to the repository or clone it into the `source` directory. If you are analyzing Java artifacts (full source not needed), it is sufficient to use a bare clone that only contains the git history without the sources using `git clone --bare`. If you want to focus on one branch, use `--branch branch-name` to checkout the branch and `--single-branch` to only fetch the history of that branch.
@@ -152,6 +153,20 @@ When analyzing a SCIP index (e.g. TypeScript project) without Java/TypeScript ar
    ```
 
 When a source directory with a `.git` folder is present, git history is automatically imported as CSV (coupling stats, commit counts, `CHANGED_TOGETHER_WITH` relationships). See [domains/scip-index-import/README.md](./domains/scip-index-import/README.md) for SCIP details.
+
+## SCIP Index Analysis with Relate
+
+For lightweight SCIP analysis without Neo4j Graph Data Science features (anomaly detection, embeddings, etc.), use the Relate graph database backend. Relate requires SCIP indices and does not support jQAssistant scanning.
+
+1. Place `.scip.json` file(s) in `indices/`.
+2. Optionally, place the repository in `source/` for git history analysis.
+3. Run:
+
+   ```shell
+   ./../../scripts/analysis/analyze.sh --graph-database Relate --report Csv
+   ```
+
+Supported report types: `Csv`, `Markdown`. Domains requiring Neo4j Graph Data Science (anomaly-detection, archetypes, graph-algorithms, node-embeddings) and the java domain are automatically excluded. See [domains/relate-management/README.md](./domains/relate-management/README.md) for Relate details.
 
 ## :octocat: GitHub Actions
 

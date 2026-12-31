@@ -119,8 +119,22 @@ def parse_parameters() -> Parameters:
 
 
 def connect_to_graph_database() -> Driver:
-    """Connects to the local Neo4j instance using the NEO4J_INITIAL_PASSWORD environment variable."""
-    password = os.environ.get("NEO4J_INITIAL_PASSWORD")
+    """Connect to the configured graph database and return a verified driver.
+
+    Uses RELATE_BOLT_URI and RELATE_DATABASE when GRAPH_DATABASE=Relate,
+    otherwise connects to Neo4j using NEO4J_INITIAL_PASSWORD.
+    Wordcloud generation requires apoc.text.replace for name splitting,
+    which is not available in Relate, so this function exits early for Relate.
+    """
+    graph_database = os.environ.get("GRAPH_DATABASE", "Neo4j")
+    if graph_database == "Relate":
+        print(
+            f"{SCRIPT_NAME}: Wordcloud generation requires apoc.text.replace for camelCase/snake_case name splitting, "
+            "which is not available in Relate. Skipping wordcloud generation."
+        )
+        sys.exit(0)
+
+    password = os.environ.get("NEO4J_INITIAL_PASSWORD") or ""
     if not password:
         print(
             f"{SCRIPT_NAME}: Environment variable NEO4J_INITIAL_PASSWORD must be set and non-empty "

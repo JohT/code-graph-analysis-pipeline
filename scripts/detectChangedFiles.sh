@@ -188,7 +188,7 @@ get_md5_checksum_of_all_file_names_and_sizes() {
       echo -ne "${COLOR_INFO}detectChangedFiles: Calculate checksum progress: ($processed_paths/$total_paths)\r${COLOR_DEFAULT}" >&2
   done
   echo "" >&2
-  echo "${all_files_and_sizes}" | openssl md5 | awk '{print $2}'
+  echo "${all_files_and_sizes}" | openssl md5 | awk '{print $NF}'
 }
 
 # Use find to list all files in the directory with their properties,

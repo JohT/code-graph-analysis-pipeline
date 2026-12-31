@@ -17,6 +17,7 @@ import os
 import sys
 import argparse
 import typing
+from pathlib import Path
 from typing import LiteralString, cast
 
 import pandas as pd
@@ -25,7 +26,11 @@ import matplotlib
 matplotlib.use('Agg')  # Non-interactive backend - required for headless script execution
 import matplotlib.pyplot as plot
 
-from neo4j import GraphDatabase, Driver
+from neo4j import Driver
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "graph-database-connection"))
+
+from graphDatabaseConnection import connect_to_graph_database as connect_to_selected_graph_database  # noqa: E402
 
 SCRIPT_NAME = "externalDependencyCharts"
 JAVA_LANGUAGE = "Java"
@@ -108,22 +113,12 @@ def parse_parameters() -> Parameters:
 
 
 def connect_to_graph_database() -> Driver:
-    password = os.environ.get("NEO4J_INITIAL_PASSWORD")
-    if not password:
-        print(
-            f"{SCRIPT_NAME}: Environment variable NEO4J_INITIAL_PASSWORD must be set and non-empty "
-            "before connecting to Neo4j.",
-            file=sys.stderr,
-        )
+    """Connect to the configured graph database and return a verified driver."""
+    try:
+        return connect_to_selected_graph_database()
+    except ValueError as error:
+        print(f"{SCRIPT_NAME}: Error: {error}", file=sys.stderr)
         sys.exit(1)
-
-    graph_driver = GraphDatabase.driver(
-        uri="bolt://localhost:7687",
-        auth=("neo4j", password),
-    )
-    graph_driver.verify_connectivity()
-    print(f"{SCRIPT_NAME}: Successfully connected to Neo4j")
-    return graph_driver
 
 
 def load_query_results(cypher_file_path: str, verbose: bool, driver: Driver) -> pd.DataFrame:

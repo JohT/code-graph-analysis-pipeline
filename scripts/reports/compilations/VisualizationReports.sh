@@ -55,8 +55,9 @@ for directory in "${analysisReportScriptDirectories[@]}"; do
         exit 1
     fi
 
-    # Run all visualization scripts in the selected directory.
-    find "${directory}" -type f -name "*Visualization.sh" | sort | while read -r visualization_script_file; do
+    # Run all visualization scripts for the selected directory using process substitution to avoid piping.
+    # Piping (find | while) creates a subshell which breaks variable inheritance.
+    while IFS= read -r visualization_script_file; do
         visualization_script_filename=$(basename -- "${visualization_script_file}")
         visualization_script_filename="${visualization_script_filename%.*}" # Remove file extension
 
@@ -83,5 +84,5 @@ for directory in "${analysisReportScriptDirectories[@]}"; do
 
         echo "${SCRIPT_NAME}: $(date +'%Y-%m-%dT%H:%M:%S') Finished ${visualization_script_filename}";
         echo "${LOG_GROUP_END}";
-    done
+    done < <(find "${directory}" -type f -name "*Visualization.sh" | sort)
 done

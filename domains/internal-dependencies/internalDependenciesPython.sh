@@ -80,6 +80,8 @@ echo "internalDependenciesPython: $(date +'%Y-%m-%dT%H:%M:%S%z') Starting code n
 time python "${INTERNAL_DEPENDENCIES_SCRIPT_DIR}/wordcloudChart.py" \
     --report_directory "${FULL_REPORT_DIRECTORY}" \
     ${verboseMode}
+# Note: wordcloudChart.py exits cleanly when GRAPH_DATABASE=Relate because wordcloud
+# requires apoc.text.replace for name splitting, which is not available in Relate.
 
 # Clean-up after report generation. Empty reports will be deleted.
 source "${SCRIPTS_DIR}/cleanupAfterReportGeneration.sh" "${FULL_REPORT_DIRECTORY}"

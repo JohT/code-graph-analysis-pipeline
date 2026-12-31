@@ -66,6 +66,10 @@ while [ "$#" -gt "0" ]; do
 done
 
 # Validate IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT to have a supported value (none, plugin, full, aggregated)
+if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" = "relate-git-to-graph" ]; then
+    logError "relate-git-to-graph requires GRAPH_DATABASE=Relate. Use --graph-database Relate with analyze.sh instead of importing via importGit.sh."
+    exit 1
+fi
 if [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "none" ] && \
    [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "plugin" ] && \
    [ "${IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT:-}" != "full" ] && \
@@ -338,6 +342,9 @@ importAggregatedGitLog() {
 
 commonPostGitImport() {
   echo "importGit: Creating relationships to nodes with matching file names..."
+  # The "name" and "extension" properties of git files are required to match them with code files.
+  # On the first run, "prepareAnalysis.sh" adds them only after this import.
+  execute_cypher "${SCRIPTS_DIR}/../cypher/General_Enrichment/Add_file_name_and_extension.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_Java.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_Typescript.cypher"
   execute_cypher "${GIT_LOG_CYPHER_DIR}/Add_RESOLVES_TO_relationships_to_git_files_for_SCIP.cypher"

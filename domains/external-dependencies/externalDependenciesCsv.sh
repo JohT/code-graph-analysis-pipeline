@@ -54,11 +54,16 @@ execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_spread.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_spread.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_overall.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_overall.csv"
+# External_second_level_package_usage queries require APOC (apoc.text.join) — not available on Relate
+if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+    echo "externalDependenciesCsv: Skipping external second-level package usage reports (APOC not available with Relate)."
+else
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_overall.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_overall.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_spread.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_spread.csv"
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_spread.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_spread.csv"
+fi
 
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_type.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_type.csv"
@@ -69,8 +74,13 @@ execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_sorted.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_artifact_sorted.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_sorted_top.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_artifact_sorted_top.csv"
+# External_package_usage_per_artifact_sorted_top requires APOC (apoc.coll.flatten) — not available on Relate
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_sorted_top.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_artifact_sorted_top.csv"
+else
+    echo "externalDependenciesCsv: Skipping External_package_usage_per_artifact_sorted_top (APOC not available with Relate)."
+fi
 
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_distribution.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_artifact_distribution.csv"
@@ -84,8 +94,13 @@ execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_artifact_and_external_package.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_artifact_and_external_package.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_per_artifact_and_external_package.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_per_artifact_and_external_package.csv"
+# External_second_level_package_usage_per_artifact requires APOC (apoc.text.join) — not available on Relate
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_second_level_package_usage_per_artifact_and_external_package.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/External_second_level_package_usage_per_artifact_and_external_package.csv"
+else
+    echo "externalDependenciesCsv: Skipping External_second_level_package_usage_per_artifact (APOC not available with Relate)."
+fi
 
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/External_package_usage_per_internal_package_count.cypher" \
     > "${FULL_REPORT_DIRECTORY}/External_package_usage_per_internal_package_count.csv"
@@ -147,11 +162,16 @@ execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependenc
 execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependencies_by_package.cypher" \
     > "${FULL_REPORT_DIRECTORY}/Package_json_dependencies_by_package.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependencies_combinations.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/Package_json_dependencies_combinations.csv"
+# Package_json_dependencies_combinations queries require APOC (apoc.coll.combinations) — not available on Relate
+if [ "${GRAPH_DATABASE:-Neo4j}" != "Relate" ]; then
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependencies_combinations.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/Package_json_dependencies_combinations.csv"
 
-execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependencies_combinations_with_versions.cypher" \
-    > "${FULL_REPORT_DIRECTORY}/Package_json_dependencies_combinations_with_versions.csv"
+    execute_cypher "${EXTERNAL_DEPENDENCIES_QUERY_CYPHER_DIR}/Package_json_dependencies_combinations_with_versions.cypher" \
+        > "${FULL_REPORT_DIRECTORY}/Package_json_dependencies_combinations_with_versions.csv"
+else
+    echo "externalDependenciesCsv: Skipping Package_json_dependencies_combinations (APOC not available with Relate)."
+fi
 
 # -- SCIP External Artifact Reports ----------------------------------------
 

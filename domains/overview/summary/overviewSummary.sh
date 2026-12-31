@@ -139,11 +139,15 @@ assemble_overview_report() {
     } > "${report_include_directory}/NodeLabelsAndTheirRelationships.md"
 
     # ── General: dependency node labels ───────────────────────────────────
-
-    {
-        cypher_table "${OVERVIEW_QUERIES_DIR}/Dependency_node_labels.cypher"
-        csv_link "Dependency_node_labels.csv"
-    } > "${report_include_directory}/DependencyNodeLabels.md"
+    # Requires APOC (apoc.text.join) — not available on Relate.
+    if [ "${GRAPH_DATABASE:-Neo4j}" = "Relate" ]; then
+        echo "" > "${report_include_directory}/DependencyNodeLabels.md"
+    else
+        {
+            cypher_table "${OVERVIEW_QUERIES_DIR}/Dependency_node_labels.cypher"
+            csv_link "Dependency_node_labels.csv"
+        } > "${report_include_directory}/DependencyNodeLabels.md"
+    fi
 
     # ── General: graph density CSV link ───────────────────────────────────
 

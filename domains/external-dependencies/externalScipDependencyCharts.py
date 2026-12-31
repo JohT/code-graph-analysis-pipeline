@@ -19,9 +19,12 @@ import os
 import sys
 import argparse
 import typing
+from pathlib import Path
 from typing import LiteralString, cast, TYPE_CHECKING
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "graph-database-connection"))
 
 if TYPE_CHECKING:
     from neo4j.driver import Driver
@@ -96,24 +99,15 @@ def parse_parameters() -> Parameters:
 
 
 def connect_to_graph_database() -> Driver:
-    from neo4j import GraphDatabase
+    """Connect to the configured graph database and return a verified driver."""
+    # Imported lazily so that the chart functions can be used without the Neo4j driver installed.
+    from graphDatabaseConnection import connect_to_graph_database as connect_to_selected_graph_database
 
-    password = os.environ.get("NEO4J_INITIAL_PASSWORD")
-    if not password:
-        print(
-            f"{SCRIPT_NAME}: Environment variable NEO4J_INITIAL_PASSWORD must be set and non-empty "
-            "before connecting to Neo4j.",
-            file=sys.stderr,
-        )
+    try:
+        return connect_to_selected_graph_database()
+    except ValueError as error:
+        print(f"{SCRIPT_NAME}: Error: {error}", file=sys.stderr)
         sys.exit(1)
-
-    graph_driver = GraphDatabase.driver(
-        uri="bolt://localhost:7687",
-        auth=("neo4j", password),
-    )
-    graph_driver.verify_connectivity()
-    print(f"{SCRIPT_NAME}: Successfully connected to Neo4j")
-    return graph_driver
 
 
 def load_query_results(cypher_file_path: str, verbose: bool, driver: Driver) -> pd.DataFrame:

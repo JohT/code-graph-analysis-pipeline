@@ -49,9 +49,6 @@ time source "${SCRIPTS_DIR}/activateUvEnvironment.sh"
 
 echo "${LOG_GROUP_END}";
 
-# Run all Python report scripts (filename ending with Python.sh or Python.py) in the REPORTS_SCRIPT_DIR and DOMAINS_DIRECTORY directories.
-# When a specific analysis domain is selected, only run reports for that domain's directory.
-# Otherwise, run reports from both the general reports directory and all domains.
 if [ -n "${ANALYSIS_DOMAIN}" ]; then
     # Skip if the selected domain is also in the exclusion list
     if [[ ",${ANALYSIS_DOMAINS_TO_SKIP:-}," == *",${ANALYSIS_DOMAIN},"* ]]; then
@@ -70,8 +67,9 @@ for directory in "${analysisReportScriptDirectories[@]}"; do
         exit 1
     fi
 
-    # Run all Python report scripts for the selected directory.
-    find "${directory}" -type f \( -name "*Python.sh" -o -name "*Python.py" \) | sort | while read -r report_script_file; do
+    # Run all Python report scripts for the selected directory using process substitution to avoid piping.
+    # Piping (find | while) creates a subshell which breaks variable inheritance.
+    while IFS= read -r report_script_file; do
         report_script_filename=$(basename -- "${report_script_file}");
         report_script_filename="${report_script_filename%.*}" # Remove file extension
 
@@ -98,5 +96,5 @@ for directory in "${analysisReportScriptDirectories[@]}"; do
 
         echo "${SCRIPT_NAME}: $(date +'%Y-%m-%dT%H:%M:%S') Finished ${report_script_filename}";
         echo "${LOG_GROUP_END}";
-    done
+    done < <(find "${directory}" -type f \( -name "*Python.sh" -o -name "*Python.py" \) | sort)
 done
