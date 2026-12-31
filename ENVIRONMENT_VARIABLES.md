@@ -31,6 +31,8 @@ IMPORT_GIT_LOG_DATA_IF_SOURCE_IS_PRESENT | plugin |
 GIT_HISTORY_SUMMARY_DIR | ${GIT_HISTORY_SCRIPT_DIR}/summary | Contains everything (scripts, templates) to create the Markdown summary report
 SOURCE_DIRECTORY | source | Get the source repository directory (defaults to "source")
 IMPORT_DIRECTORY | import | 
+RELATE_DATABASE | ${DATA_DIRECTORY:-$(pwd -P)/data}/relate-scip.db | 
+GIT_TO_GRAPH_EXTENSION_VERSION | 0.14.0 | Pinned version of the git-to-graph Relate extension. Updated by Renovate.
 PROJECTION_CYPHER_DIR | ${GRAPH_ALGORITHMS_SCRIPT_DIR}/../../cypher/Dependencies_Projection | 
 GRAPH_ALGORITHMS_SUMMARY_DIR | ${GRAPH_ALGORITHMS_SCRIPT_DIR}/summary | 
 INTERNAL_DEPENDENCIES_SUMMARY_DIR | ${INTERNAL_DEPENDENCIES_SCRIPT_DIR}/summary | Contains everything (scripts, templates) to create the Markdown summary report
@@ -53,15 +55,21 @@ NEO4J_OPEN_GDS_PLUGIN_VERSION | 2026.10.2 | Graph Data Science (GDS) Plugin Vers
 NEO4J_GDS_PLUGIN_EDITION | open | Graph Data Science (GDS) Plugin Edition: "open" for OpenGDS, "full" for the full version with Neo4j license
 NODE_EMBEDDINGS_SUMMARY_DIR | ${NODE_EMBEDDINGS_SCRIPT_DIR}/summary | 
 OVERVIEW_SUMMARY_DIR | ${OVERVIEW_SCRIPT_DIR}/summary | 
+RELATE_VERSION | 1.7.0 | 
+RELATE_HTTP_HOST | 127.0.0.1 | 
+RELATE_HTTP_PORT | 7691 | 
+RELATE_BOLT_PORT | 7692 | 
 INDICES_DIRECTORY | ./indices | 
 TOOLS_DIR | ./tools | 
+SCIP_IMPORT_MODE | cross-file | 
 SCIP_JAVA | ${PIPELINE_ROOT}/tools/scip-java/scip-java | 
 SCIP | ${PIPELINE_ROOT}/tools/scip-cli/scip | 
 OUTPUT_DIR | ${PROJECT_ROOT}/target/scip-indices-per-module | 
 SCIP_VERSION | 0.10.0 | 
 BIN_DIR | ${TOOLS_DIRECTORY}/scip-cli | 
 SCIP_JAVA_VERSION | 0.14.2 | 
-SCIP_IMPORT_MODE | cross-file | 
+CSV_DIRECTORY | ${IMPORT_DIRECTORY} | 
+SCIP_RELATE_REBUILD_IF_EXISTS | false | 
 MILLER_VERSION | 6.25.0 | Miller release version for RFC 4180 CSV processing
 ARTIFACTS_DIRECTORY | artifacts | 
 PREPARE_CONDA_ENVIRONMENT | true | Wether to prepare a Python environment with Conda if needed (default, "true") or use an already prepared Conda environment ("false")
@@ -78,6 +86,8 @@ ARTIFACTS_CHANGE_DETECTION_HASH_FILE | artifactsChangeDetectionHash.txt | !DEPRE
 CHANGE_DETECTION_HASH_FILE_PATH | ./${ARTIFACTS_DIRECTORY}/${CHANGE_DETECTION_HASH_FILE} | Default path of the file that contains the hash code of the file list for change detection. Can be overridden by a command line option.
 SCIP_BINARY | ${TOOLS_DIRECTORY}/scip-cli/scip | 
 NEO4J_HTTP_TRANSACTION_ENDPOINT | db/neo4j/tx/commit | Since Neo4j v5: "db/<name>/tx/commit", Neo4j v4: "db/data/transaction/commit"
+GRAPH_DATABASE | Neo4j | 
+RELATE_QUERY_INTERFACE | CLI | How to query Relate: "CLI" (no server running) or "HTTP" (server running)
 JQASSISTANT_CLI_VERSION | 2.10.0-M3 | 
 JQASSISTANT_CLI_ARTIFACT | jqassistant-commandline-neo4jv5 | 
 JQASSISTANT_CONFIG_TEMPLATE | template-neo4jv5-jqassistant-continue-on-error.yaml | 
