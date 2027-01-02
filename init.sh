@@ -47,9 +47,10 @@ if [ ! -f "./${SCRIPT_NAME}" ]; then
     fail "Please re-execute the script in the root directory of the repository." "Use 'cd <path-to-repo>' and re-run the script."
 fi
 
-# Assure that the environment variable containing the Neo4j password is set
+# Hint early that Neo4j needs a password. Not an error since Relate (--graph-database Relate) doesn't need one.
 if [ -z "${NEO4J_INITIAL_PASSWORD}" ]; then
-    fail "Please set NEO4J_INITIAL_PASSWORD before running this script to avoid Neo4j startup issues later." "Use 'export NEO4J_INITIAL_PASSWORD=<your-own-password>' and re-run the script."
+    echo "${SCRIPT_NAME}: Note: NEO4J_INITIAL_PASSWORD is not set. It is required for Neo4j (default), but not for Relate."
+    echo "${SCRIPT_NAME}:       For Neo4j use 'export NEO4J_INITIAL_PASSWORD=<your-own-password>' before running the analysis."
 fi
 
 createForwardingScript() {
@@ -87,7 +88,8 @@ createForwardingScript "./../../domains/neo4j-management/useNeo4jHighMemoryProfi
 createForwardingScript "./../../domains/relate-management/startRelate.sh"
 createForwardingScript "./../../domains/relate-management/stopRelate.sh"
 
-source "${SCRIPTS_DIR}/scripts/checkCompatibility.sh"
+# Runs in a subshell so that a missing dependency (e.g. Java, not needed for Relate) doesn't fail the initialization.
+(source "${SCRIPTS_DIR}/scripts/checkCompatibility.sh") || echo "${SCRIPT_NAME}: Note: Please check the missing dependencies listed above."
 
 echo ""
 echo "${SCRIPT_NAME}: Successfully initialized analysis project ${analysisName}"

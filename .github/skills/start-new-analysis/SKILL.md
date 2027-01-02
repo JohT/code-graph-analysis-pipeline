@@ -7,7 +7,7 @@ description: Use when user wants to start a new code analysis, analyze Java, Typ
 
 Sets up, runs new analysis end-to-end.
 
-**Prereq:** Run from repo root (`code-graph-analysis-pipeline/`). Requires `NEO4J_INITIAL_PASSWORD` set.
+**Prereq:** Run from repo root (`code-graph-analysis-pipeline/`). Neo4j requires `NEO4J_INITIAL_PASSWORD` set (Relate does not).
 
 ---
 
@@ -30,6 +30,8 @@ If **Custom Relate**: follow Steps 2–3, then 5b–7 (skip jQAssistant/TypeScri
 ---
 
 ## Step 2 — Neo4j Password
+
+Skip for Relate.
 
 Ask: "Local run? If yes, provide password. Otherwise, run `export NEO4J_INITIAL_PASSWORD=<password>` and confirm."
 
@@ -106,7 +108,6 @@ cd temp/<name>
 ```
 
 Creates `artifacts/`, `source/`, `indices/` directories + forwarding scripts.
-Fails if `NEO4J_INITIAL_PASSWORD` not set.
 
 ---
 
