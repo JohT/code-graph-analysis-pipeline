@@ -47,7 +47,7 @@ Here's a quick visual reference for the steps you'll follow:
 
 ### 1. Setup
 
-- Choose an initial password for Neo4j if not already done.
+- Choose an initial password for Neo4j if not already done (not needed for Relate).
 
     ```shell
     export NEO4J_INITIAL_PASSWORD=theinitialpasswordthatihavechosenforneo4j
